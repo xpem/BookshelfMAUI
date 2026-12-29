@@ -13,7 +13,7 @@ namespace Services
 
             VersionDbTables? actualVesionDbTables = context.VersionDbTables.FirstOrDefault();
 
-            VersionDbTables newVersionDbTables = new() { Id = 0, VERSION = 20 };
+            VersionDbTables newVersionDbTables = new() { Id = 0, VERSION = 21 };
 
             if (actualVesionDbTables != null)
             {
