@@ -19,70 +19,42 @@
                 FontFamily="FontAwesome"
                 FontSize="17"
                 Text="{x:Static Icons:IconFont.House}"
-                TextColor="{StaticResource White}"
+                TextColor="{StaticResource TextPrimary}"
                 VerticalOptions="Center" />
             <Label
+                FontFamily="PlayfairDisplayMedium"
                 FontSize="17"
                 Text="Home"
-                TextColor="{StaticResource White}"
+                TextColor="{StaticResource TextPrimary}"
                 VerticalOptions="Center" />
         </HorizontalStackLayout>
     </Shell.TitleView>
     <ContentPage.Resources>
         <!--  carditens  -->
         <Style x:Key="BorderCardItem" TargetType="Border">
-            <Setter Property="BackgroundColor" Value="{StaticResource SecondaryBGColor}" />
-            <Setter Property="Stroke" Value="{StaticResource ActiveColor}" />
+            <Setter Property="BackgroundColor" Value="{StaticResource Surface}" />
+            <Setter Property="Stroke" Value="{StaticResource Outline}" />
             <Setter Property="StrokeShape" Value="RoundRectangle 10" />
-            <Setter Property="Padding" Value="10" />
+            <Setter Property="Padding" Value="8,14" />
         </Style>
-        <Style x:Key="GridCardItem" TargetType="Grid">
-            <Setter Property="VerticalOptions" Value="Start" />
-            <Setter Property="HorizontalOptions" Value="Fill" />
+        <Style x:Key="LblCardIcon" TargetType="Label">
+            <Setter Property="FontFamily" Value="FontAwesome" />
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="HorizontalOptions" Value="Center" />
+            <Setter Property="TextColor" Value="{StaticResource Primary}" />
         </Style>
         <Style x:Key="LblQuantity" TargetType="Label">
-            <Setter Property="VerticalTextAlignment" Value="Center" />
-            <Setter Property="FontSize" Value="50" />
-            <Setter Property="VerticalOptions" Value="Center" />
-            <Setter Property="TextColor" Value="{StaticResource White}" />
-            <Setter Property="HorizontalOptions" Value="Start" />
             <Setter Property="FontFamily" Value="EBGaramondSemiBold" />
-            <Setter Property="Padding" Value="0,0,0,0" />
-        </Style>
-        <Style x:Key="LblCardImgIcon" TargetType="Label">
-            <Setter Property="HorizontalOptions" Value="Start" />
-            <Setter Property="VerticalOptions" Value="End" />
-            <Setter Property="FontSize" Value="30" />
-            <Setter Property="Margin" Value="0,0,0,10" />
-            <Setter Property="FontFamily" Value="FontAwesome" />
-            <Setter Property="TextColor" Value="{StaticResource White}" />
-        </Style>
-        <Style x:Key="ImgAngleRight" TargetType="Label">
-            <Setter Property="FontFamily" Value="FontAwesome" />
-            <Setter Property="VerticalTextAlignment" Value="Center" />
-            <Setter Property="FontSize" Value="55" />
-            <Setter Property="TextColor" Value="{StaticResource White}" />
-            <Setter Property="HorizontalOptions" Value="End" />
-            <Setter Property="Text" Value="{x:Static Icons:IconFont.AngleRight}" />
+            <Setter Property="FontSize" Value="34" />
+            <Setter Property="HorizontalOptions" Value="Center" />
+            <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
         </Style>
         <Style x:Key="LblText" TargetType="Label">
-            <Setter Property="TextColor" Value="{StaticResource White}" />
-            <Setter Property="VerticalOptions" Value="End" />
-            <Setter Property="VerticalTextAlignment" Value="End" />
-            <Setter Property="FontSize" Value="14" />
             <Setter Property="FontFamily" Value="EBGaramondRegular" />
-        </Style>
-        <Style x:Key="BtnExit" TargetType="Button">
-            <Setter Property="VerticalOptions" Value="Center" />
-            <Setter Property="HorizontalOptions" Value="Start" />
-            <Setter Property="BorderColor" Value="{StaticResource PrimaryColor}" />
-            <Setter Property="BorderWidth" Value="1" />
-            <Setter Property="BackgroundColor" Value="Transparent" />
-            <Setter Property="TextColor" Value="{StaticResource PrimaryColor}" />
-            <Setter Property="HeightRequest" Value="35" />
-            <Setter Property="CornerRadius" Value="5" />
-            <Setter Property="FontFamily" Value="EBGaramondRegular" />
-            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="HorizontalOptions" Value="Center" />
+            <Setter Property="LineBreakMode" Value="TailTruncation" />
+            <Setter Property="TextColor" Value="{StaticResource TextSecondary}" />
         </Style>
     </ContentPage.Resources>
     <ContentPage.Behaviors>
@@ -97,163 +69,86 @@
                 Padding="1"
                 HorizontalOptions="Fill"
                 VerticalOptions="Start">
-                <VerticalStackLayout Spacing="2">
-                    <Border Margin="0,5,0,5" Style="{StaticResource BorderCardItem}">
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Command="{Binding ListIllReadCommand}" />
-                            <TapGestureRecognizer Tapped="TapGestureRecognizer_Tapped" />
-                        </Border.GestureRecognizers>
-                        <Grid Style="{StaticResource GridCardItem}">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="50" />
-                                <RowDefinition Height="17" />
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="75" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="40" />
-                            </Grid.ColumnDefinitions>
-                            <Label
-                                Grid.Row="0"
-                                Grid.Column="0"
-                                SemanticProperties.Description="Vou ler"
-                                Style="{StaticResource LblCardImgIcon}"
-                                Text="{x:Static Icons:IconFont.List}" />
-                            <Label
-                                Grid.Row="0"
-                                Grid.RowSpan="2"
-                                Grid.Column="1"
-                                Style="{StaticResource LblQuantity}"
-                                Text="{Binding IllRead}" />
-                            <Label
-                                Grid.Row="1"
-                                Grid.Column="0"
-                                Style="{StaticResource LblText}"
-                                Text="Vou ler" />
-                            <Label
-                                Grid.RowSpan="2"
-                                Grid.Column="3"
-                                SemanticProperties.Description="Acessar lista de livros que vou ler"
-                                Style="{StaticResource ImgAngleRight}" />
-                        </Grid>
-                    </Border>
-                    <Border Margin="0,0,0,5" Style="{StaticResource BorderCardItem}">
+                <VerticalStackLayout Margin="10" Spacing="10">
+                    <!--  Destaque: leituras em andamento  -->
+                    <Border
+                        Padding="20,24"
+                        SemanticProperties.Description="Acessar lista de livros que estou lendo"
+                        Style="{StaticResource BorderCardItem}">
                         <Border.GestureRecognizers>
                             <TapGestureRecognizer Command="{Binding ListReadingCommand}" />
                             <TapGestureRecognizer Tapped="TapGestureRecognizer_Tapped" />
                         </Border.GestureRecognizers>
-                        <Grid Style="{StaticResource GridCardItem}">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="50" />
-                                <RowDefinition Height="17" />
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="75" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="70" />
-                            </Grid.ColumnDefinitions>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="20">
                             <Label
-                                Grid.Row="0"
-                                Grid.Column="0"
-                                SemanticProperties.Description="Lendo"
-                                Style="{StaticResource LblCardImgIcon}"
-                                Text="{x:Static Icons:IconFont.BookReader}" />
+                                FontSize="44"
+                                Style="{StaticResource LblCardIcon}"
+                                Text="{x:Static Icons:IconFont.BookReader}"
+                                VerticalOptions="Center" />
+                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                                <Label
+                                    FontFamily="PlayfairDisplayMedium"
+                                    FontSize="22"
+                                    Text="Lendo"
+                                    TextColor="{StaticResource TextPrimary}" />
+                                <Label
+                                    FontSize="60"
+                                    HorizontalOptions="Start"
+                                    Style="{StaticResource LblQuantity}"
+                                    Text="{Binding Reading}" />
+                            </VerticalStackLayout>
                             <Label
-                                Grid.Row="0"
-                                Grid.RowSpan="2"
-                                Grid.Column="1"
-                                Style="{StaticResource LblQuantity}"
-                                Text="{Binding Reading}" />
-                            <Label
-                                Grid.Row="1"
-                                Grid.Column="0"
-                                Style="{StaticResource LblText}"
-                                Text="Lendo" />
-                            <Label
-                                Grid.RowSpan="2"
-                                Grid.Column="3"
-                                SemanticProperties.Description="Acessar lista de livros que estou lendo"
-                                Style="{StaticResource ImgAngleRight}" />
+                                Grid.Column="2"
+                                FontSize="30"
+                                Style="{StaticResource LblCardIcon}"
+                                Text="{x:Static Icons:IconFont.AngleRight}"
+                                VerticalOptions="Center" />
                         </Grid>
                     </Border>
-                    <Border Margin="0,0,0,5" Style="{StaticResource BorderCardItem}">
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Command="{Binding ListReadCommand}" />
-                            <TapGestureRecognizer Tapped="TapGestureRecognizer_Tapped" />
-                        </Border.GestureRecognizers>
-                        <Grid Style="{StaticResource GridCardItem}">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="50" />
-                                <RowDefinition Height="17" />
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="75" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="70" />
-                            </Grid.ColumnDefinitions>
-                            <Label
-                                Grid.Row="0"
-                                Grid.Column="0"
-                                SemanticProperties.Description="Lidos"
-                                Style="{StaticResource LblCardImgIcon}"
-                                Text="{x:Static Icons:IconFont.Check}" />
-                            <Label
-                                Grid.Row="0"
-                                Grid.RowSpan="2"
-                                Grid.Column="1"
-                                Style="{StaticResource LblQuantity}"
-                                Text="{Binding Read}" />
-                            <Label
-                                Grid.Row="1"
-                                Grid.Column="0"
-                                Style="{StaticResource LblText}"
-                                Text="Lidos" />
-                            <Label
-                                Grid.RowSpan="2"
-                                Grid.Column="3"
-                                SemanticProperties.Description="Acessar lista de livros que já li"
-                                Style="{StaticResource ImgAngleRight}" />
-                        </Grid>
-                    </Border>
-                    <Border Margin="0,0,0,5" Style="{StaticResource BorderCardItem}">
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Command="{Binding ListInterruptedCommand}" />
-                            <TapGestureRecognizer Tapped="TapGestureRecognizer_Tapped" />
-                        </Border.GestureRecognizers>
-                        <Grid Style="{StaticResource GridCardItem}">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="50" />
-                                <RowDefinition Height="17" />
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="75" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="70" />
-                            </Grid.ColumnDefinitions>
-                            <Label
-                                Grid.Row="0"
-                                Grid.Column="0"
-                                SemanticProperties.Description="Interrompidos"
-                                Style="{StaticResource LblCardImgIcon}"
-                                Text="{x:Static Icons:IconFont.Pause}" />
-                            <Label
-                                Grid.Row="0"
-                                Grid.RowSpan="2"
-                                Grid.Column="1"
-                                Style="{StaticResource LblQuantity}"
-                                Text="{Binding Interrupted}" />
-                            <Label
-                                Grid.Row="1"
-                                Grid.Column="0"
-                                Style="{StaticResource LblText}"
-                                Text="Suspensos" />
-                            <Label
-                                Grid.RowSpan="2"
-                                Grid.Column="3"
-                                SemanticProperties.Description="Acessar lista de livros que interrompi a leitura"
-                                Style="{StaticResource ImgAngleRight}" />
-                        </Grid>
-                    </Border>
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                        <Border
+                            Grid.Column="0"
+                            SemanticProperties.Description="Acessar lista de livros que vou ler"
+                            Style="{StaticResource BorderCardItem}">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding ListIllReadCommand}" />
+                                <TapGestureRecognizer Tapped="TapGestureRecognizer_Tapped" />
+                            </Border.GestureRecognizers>
+                            <VerticalStackLayout Spacing="4">
+                                <Label Style="{StaticResource LblCardIcon}" Text="{x:Static Icons:IconFont.Bookmark}" />
+                                <Label Style="{StaticResource LblQuantity}" Text="{Binding IllRead}" />
+                                <Label Style="{StaticResource LblText}" Text="Vou ler" />
+                            </VerticalStackLayout>
+                        </Border>
+                        <Border
+                            Grid.Column="1"
+                            SemanticProperties.Description="Acessar lista de livros que já li"
+                            Style="{StaticResource BorderCardItem}">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding ListReadCommand}" />
+                                <TapGestureRecognizer Tapped="TapGestureRecognizer_Tapped" />
+                            </Border.GestureRecognizers>
+                            <VerticalStackLayout Spacing="4">
+                                <Label Style="{StaticResource LblCardIcon}" Text="{x:Static Icons:IconFont.Check}" />
+                                <Label Style="{StaticResource LblQuantity}" Text="{Binding Read}" />
+                                <Label Style="{StaticResource LblText}" Text="Lidos" />
+                            </VerticalStackLayout>
+                        </Border>
+                        <Border
+                            Grid.Column="2"
+                            SemanticProperties.Description="Acessar lista de livros que interrompi a leitura"
+                            Style="{StaticResource BorderCardItem}">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding ListInterruptedCommand}" />
+                                <TapGestureRecognizer Tapped="TapGestureRecognizer_Tapped" />
+                            </Border.GestureRecognizers>
+                            <VerticalStackLayout Spacing="4">
+                                <Label Style="{StaticResource LblCardIcon}" Text="{x:Static Icons:IconFont.Pause}" />
+                                <Label Style="{StaticResource LblQuantity}" Text="{Binding Interrupted}" />
+                                <Label Style="{StaticResource LblText}" Text="Suspensos" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </Grid>
                 </VerticalStackLayout>
                 <Border
                     Margin="5,0,5,5"
@@ -273,7 +168,7 @@
                                     FontFamily="FontAwesome"
                                     Glyph="{x:Static Icons:IconFont.Book}"
                                     Size="25"
-                                    Color="{StaticResource Black}" />
+                                    Color="{StaticResource OnPrimary}" />
                             </Button.ImageSource>
                         </Button>
                         <Grid
@@ -288,15 +183,6 @@
                                 <ColumnDefinition Width="30" />
                                 <ColumnDefinition Width="30" />
                             </Grid.ColumnDefinitions>
-                            <Label
-                                Grid.Row="0"
-                                Grid.Column="0"
-                                Margin="0,0,0,10"
-                                FontFamily="OpenSansSemibold"
-                                FontSize="12"
-                                SemanticProperties.Description="Versão"
-                                Text="{Binding Version}"
-                                VerticalOptions="End" />
                             <Label
                                 Grid.Row="0"
                                 Grid.Column="1"

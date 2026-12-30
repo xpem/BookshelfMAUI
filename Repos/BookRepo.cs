@@ -86,6 +86,15 @@ namespace Repos
                 .ToListAsync();
         }
 
+        public async Task<int> RequeueUnsentBooksAsync(int uid)
+        {
+            using var context = bookshelfDbContext.CreateDbContext();
+            return await context.Book
+                .Where(x => x.UserId == uid && (x.SyncStatus == BookSyncStatus.Pushing
+                    || (x.SyncStatus == BookSyncStatus.Synced && x.Id == null && !x.Inactive)))
+                .ExecuteUpdateAsync(y => y.SetProperty(z => z.SyncStatus, BookSyncStatus.Pending));
+        }
+
         public async Task SetSyncStatusAsync(int localId, BookSyncStatus status)
         {
             using var context = bookshelfDbContext.CreateDbContext();
@@ -156,7 +165,8 @@ namespace Repos
 
             return await context.Book.Where(x => x.UserId == userId && x.LocalId == localId).ExecuteUpdateAsync(y => y
               .SetProperty(z => z.Inactive, true)
-              .SetProperty(z => z.UpdatedAt, DateTime.Now));
+              .SetProperty(z => z.SyncStatus, BookSyncStatus.Pending)
+              .SetProperty(z => z.UpdatedAt, DateTime.UtcNow));
         }
 
         public async Task<int> ExecuteUpdateBookStatusAsync(int localId, Status status, int score, string comment, int uid)
@@ -167,7 +177,8 @@ namespace Repos
                 .SetProperty(z => z.Status, status)
                 .SetProperty(z => z.Score, score)
                 .SetProperty(z => z.Comment, comment)
-                .SetProperty(z => z.UpdatedAt, DateTime.Now));
+                .SetProperty(z => z.SyncStatus, BookSyncStatus.Pending)
+                .SetProperty(z => z.UpdatedAt, DateTime.UtcNow));
         }
     }
 }

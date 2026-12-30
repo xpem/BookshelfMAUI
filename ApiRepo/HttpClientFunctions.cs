@@ -136,6 +136,9 @@ namespace ApiRepo
             user.Token = newToken;
             user.RefreshToken = newRefreshToken;
 
+            // This context outlives the request: drop the instance tracked by a previous refresh,
+            // otherwise a second refresh fails with a duplicate key tracking error.
+            bookshelfDbContext.ChangeTracker.Clear();
             bookshelfDbContext.Update(user);
             await bookshelfDbContext.SaveChangesAsync();
 

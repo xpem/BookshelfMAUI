@@ -270,11 +270,11 @@ namespace Bookshelf.ViewModels.Book
         [RelayCommand]
         public async Task InactivateBook()
         {
-            if (await Application.Current.Windows[0].Page.DisplayAlert("Confirmação", "Deseja excluir este livro?", "Sim", "Cancelar"))
+            if (await Application.Current.Windows[0].Page.DisplayAlertAsync("Confirmação", "Deseja excluir este livro?", "Sim", "Cancelar"))
             {
                 _ = _booksServices.InactivateBookAsync(((App)Application.Current).Uid.Value, Connectivity.NetworkAccess == NetworkAccess.Internet, LocalId);
 
-                if (!await Application.Current.Windows[0].Page.DisplayAlert("Aviso", "Livro excluído!", null, "Ok"))
+                if (!await Application.Current.Windows[0].Page.DisplayAlertAsync("Aviso", "Livro excluído!", null, "Ok"))
                 {
                     await Shell.Current.GoToAsync("..");
                 }
@@ -397,14 +397,14 @@ namespace Bookshelf.ViewModels.Book
             {
                 _ = _booksServices.UpdateBookSituationAsync(((App)Application.Current).Uid.Value, Connectivity.NetworkAccess == NetworkAccess.Internet, LocalId, (Status)PkrStatusSelectedIndex, rate, Comment);
 
-                if (!await Application.Current.Windows[0].Page.DisplayAlert("Aviso", "Situação alterada", null, "Ok"))
+                if (!await Application.Current.Windows[0].Page.DisplayAlertAsync("Aviso", "Situação alterada", null, "Ok"))
                 {
                     await Shell.Current.GoToAsync("..");
                 }
             }
             else
             {
-                _ = Application.Current.Windows[0].Page.DisplayAlert("Aviso", "Sem alterações", null, "Ok");
+                _ = Application.Current.Windows[0].Page.DisplayAlertAsync("Aviso", "Sem alterações", null, "Ok");
                 BtnConfIsEnabled = true;
             }
         }

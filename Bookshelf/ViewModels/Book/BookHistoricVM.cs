@@ -51,7 +51,6 @@ namespace Bookshelf.ViewModels.Book
             }
         }
 
-        //Color.FromArgb("#a3e4d7")
         Color syncProcessingColor;
 
         public Color SyncProcessingColor
@@ -133,12 +132,12 @@ namespace Bookshelf.ViewModels.Book
         public async Task Sync()
         {
             SyncOptionIsProcessing = true;
-            SyncProcessingColor = Color.FromArgb("#F8D210");
+            SyncProcessingColor = Utils.AppColors.Warning;
 
             await syncServices.ExecSyncAsync();
 
             SyncOptionIsProcessing = false;
-            SyncProcessingColor = Color.FromArgb("#919191");
+            SyncProcessingColor = Utils.AppColors.Inactive;
 
             _ = CheckIfHasPendingOperationWithBookId();
         }

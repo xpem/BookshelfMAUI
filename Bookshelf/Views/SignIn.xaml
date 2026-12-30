@@ -17,7 +17,7 @@
     </Shell.BackButtonBehavior>
     <ContentPage.Resources>
         <Style x:Key="Icon" TargetType="Label">
-            <Setter Property="TextColor" Value="White" />
+            <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
             <Setter Property="HorizontalOptions" Value="Center" />
             <Setter Property="FontSize" Value="70" />
             <Setter Property="FontFamily" Value="FontAwesome" />
@@ -60,7 +60,7 @@
                                 FontFamily="FontAwesome"
                                 Glyph="{x:Static Icons:IconFont.SignInAlt}"
                                 Size="15"
-                                Color="Black" />
+                                Color="{StaticResource OnPrimary}" />
                         </Button.ImageSource>
                     </Button>
                     <HorizontalStackLayout>
@@ -68,14 +68,14 @@
                             Margin="0,0,5,0"
                             FontFamily="EBGaramondBold"
                             Text="Não tem conta?"
-                            TextColor="{StaticResource Gray100}" />
+                            TextColor="{StaticResource TextPrimary}" />
                         <Label
                             FontFamily="EBGaramondBold"
                             HorizontalOptions="Start"
                             SemanticProperties.Description="Criar Conta"
                             SemanticProperties.Hint="Acessar criação de conta"
                             Text="Criar Conta"
-                            TextColor="{StaticResource PrimaryColor}"
+                            TextColor="{StaticResource Primary}"
                             TextDecorations="Underline">
                             <Label.GestureRecognizers>
                                 <TapGestureRecognizer Command="{Binding CreateUserCommand}" />
@@ -87,14 +87,14 @@
                             Margin="0,0,5,0"
                             FontFamily="EBGaramondBold"
                             Text="Esqueceu sua senha?"
-                            TextColor="{StaticResource Gray100}" />
+                            TextColor="{StaticResource TextPrimary}" />
                         <Label
                             FontFamily="EBGaramondBold"
                             HorizontalOptions="Start"
                             SemanticProperties.Description="Atualizar senha"
                             SemanticProperties.Hint="Acessar atualização de senha"
                             Text="Atualizar senha"
-                            TextColor="{StaticResource PrimaryColor}"
+                            TextColor="{StaticResource Primary}"
                             TextDecorations="Underline">
                             <Label.GestureRecognizers>
                                 <TapGestureRecognizer Command="{Binding UpdatePasswordCommand}" />
@@ -118,6 +118,7 @@
                             FontSize="12"
                             SemanticProperties.Description="Versão"
                             Text="{Binding Version}"
+                            TextColor="{StaticResource TextSecondary}"
                             VerticalOptions="End" />
                         <Label
                             Grid.Row="0"
@@ -128,7 +129,7 @@
                             FontSize="10"
                             HorizontalOptions="End"
                             Text="@Emanuel Martins"
-                            TextColor="{StaticResource Gray100}"
+                            TextColor="{StaticResource TextPrimary}"
                             VerticalOptions="End" />
                     </Grid>
                     <Label
@@ -140,7 +141,7 @@
                         HorizontalOptions="Center"
                         IsVisible="False"
                         Text="⚠ Ver log de erros"
-                        TextColor="{StaticResource WarningColor}"
+                        TextColor="{StaticResource Warning}"
                         TextDecorations="Underline">
                         <Label.GestureRecognizers>
                             <TapGestureRecognizer Tapped="OnViewCrashLogTapped" />

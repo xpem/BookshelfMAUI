@@ -12,7 +12,7 @@
     Style="{StaticResource ContentPage}">
     <ContentPage.Resources>
         <Style x:Key="Icon" TargetType="Label">
-            <Setter Property="TextColor" Value="White" />
+            <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
             <Setter Property="HorizontalOptions" Value="Center" />
             <Setter Property="FontSize" Value="40" />
             <Setter Property="FontFamily" Value="FontAwesome" />
@@ -62,7 +62,7 @@
                                 FontFamily="FontAwesome"
                                 Glyph="{x:Static Icons:IconFont.UserPlus}"
                                 Size="15"
-                                Color="Black" />
+                                Color="{StaticResource OnPrimary}" />
                         </Button.ImageSource>
                     </Button>
                 </VerticalStackLayout>

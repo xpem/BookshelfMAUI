@@ -9,6 +9,8 @@ namespace ApiRepo.Interfaces
 
         Task<ApiResp> UpdateAsync(Book book);
 
+        Task<ApiResp> InactivateAsync(int id);
+
         Task<ApiResp> GetByLastUpdateAsync(DateTime lastUpdate, int page);
     }
 }

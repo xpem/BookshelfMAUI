@@ -40,8 +40,23 @@ namespace Services.Books
         {
             if (!await CheckIfExistsBookWithSameTitleAsync(uid, book.Title, book.LocalId))
             {
-                book.UpdatedAt = DateTime.Now;
+                book.UpdatedAt = DateTime.UtcNow;
                 book.UserId = uid;
+
+                // The edit form does not carry these fields: keep the stored values
+                Book? storedBook = await bookDAL.GetBookByLocalIdAsync(uid, book.LocalId);
+
+                if (storedBook is not null)
+                {
+                    book.Id ??= storedBook.Id;
+                    book.BookId ??= storedBook.BookId;
+
+                    if (book.CreatedAt == default)
+                        book.CreatedAt = storedBook.CreatedAt;
+                }
+
+                // Saved as not sent, so the change survives a failed request
+                book.SyncStatus = BookSyncStatus.Pending;
 
                 await bookDAL.UpdateAsync(book);
 
@@ -55,7 +70,7 @@ namespace Services.Books
 
         public async Task<ServiceResponse> AddAsync(int uid, bool isOn, Book book)
         {
-            book.UpdatedAt = DateTime.Now;
+            book.UpdatedAt = DateTime.UtcNow;
             book.UserId = uid;
 
             if (!book.BookId.HasValue || book.BookId == Guid.Empty)
@@ -65,11 +80,27 @@ namespace Services.Books
 
             if (bookResponse is null)
             {
+                // Never saved as Synced before the server confirms it
+                book.SyncStatus = isOn ? BookSyncStatus.Pushing : BookSyncStatus.Pending;
+
                 await bookDAL.CreateAsync(book);
 
                 if (isOn)
                 {
-                    ServiceResponse response = await booksApiBLL.CreateAsync(book);
+                    ServiceResponse response;
+
+                    try
+                    {
+                        response = await booksApiBLL.CreateAsync(book);
+                    }
+                    catch (Exception ex)
+                    {
+                        // Saved locally: the sync cycle will send it, same as when offline
+                        System.Diagnostics.Debug.WriteLine($"[BookService] Create of book {book.LocalId} not sent: {ex.Message}");
+                        await bookDAL.SetSyncStatusAsync(book.LocalId, BookSyncStatus.Pending);
+
+                        return new ServiceResponse() { Success = true };
+                    }
 
                     if (response.Success)
                     {
@@ -152,7 +183,7 @@ namespace Services.Books
 
             if (book is not null)
             {
-                book.UpdatedAt = DateTime.Now;
+                book.UpdatedAt = DateTime.UtcNow;
                 book.UserId = uid;
                 book.Inactive = true;
 
@@ -170,7 +201,7 @@ namespace Services.Books
 
                 if (book is not null)
                 {
-                    book.UpdatedAt = DateTime.Now;
+                    book.UpdatedAt = DateTime.UtcNow;
                     book.Status = status;
                     book.Score = score;
                     book.Comment = comment;
@@ -186,14 +217,27 @@ namespace Services.Books
 
         private async Task ApiUpdateBook(Book book, bool isOn)
         {
-            if (isOn)
+            // Without a server id the sync cycle has to create the book first
+            if (isOn && book.Id > 0)
             {
-                ServiceResponse resp = await booksApiBLL.UpdateAsync(book);
+                bool sent = false;
 
-                if (resp.Success)
-                    await bookDAL.SetSyncStatusAsync(book.LocalId, BookSyncStatus.Synced);
-                else
-                    await bookDAL.SetSyncStatusAsync(book.LocalId, BookSyncStatus.Pending);
+                try
+                {
+                    await bookDAL.SetSyncStatusAsync(book.LocalId, BookSyncStatus.Pushing);
+
+                    ServiceResponse resp = book.Inactive
+                        ? await booksApiBLL.InactivateAsync(book.Id.Value)
+                        : await booksApiBLL.UpdateAsync(book);
+
+                    sent = resp.Success;
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[BookService] Update of book {book.LocalId} not sent: {ex.Message}");
+                }
+
+                await bookDAL.SetSyncStatusAsync(book.LocalId, sent ? BookSyncStatus.Synced : BookSyncStatus.Pending);
             }
             else
             {

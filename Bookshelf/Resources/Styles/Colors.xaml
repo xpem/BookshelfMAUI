@@ -2,26 +2,32 @@
 <?xaml-comp compile="true" ?>
 <ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
 
-    <!--<Color x:Key="Success">#76B947</Color>
-    <Color x:Key="MainItemColor">#4D7176</Color>
-    <Color x:Key="InfoColor">#BCECE0</Color>
-    <Color x:Key="SecondaryInfoColor">#5EA2AC</Color>-->
-    <Color x:Key="PrimaryColor">#4DACFF</Color>
-    <Color x:Key="MainBackgroundColor">#1B2D3E</Color>
-    <Color x:Key="SecondaryBGColor">#101923</Color>
-    <Color x:Key="ActiveColor">#92CBFF</Color>
-    <Color x:Key="WarningColor">#F8D210</Color>
-    <Color x:Key="TitleBarSecondaryBGColor">#1D334B</Color>
+    <!--  Paleta "Biblioteca à noite": cores nomeadas pela função, não pelo tom  -->
 
-    <Color x:Key="White">White</Color>
-    <Color x:Key="Black">Black</Color>
-    <Color x:Key="Gray100">#E1E1E1</Color>
-    <Color x:Key="Gray200">#C8C8C8</Color>
-    <Color x:Key="Gray300">#ACACAC</Color>
-    <Color x:Key="Gray400">#919191</Color>
-    <Color x:Key="Gray500">#6E6E6E</Color>
-    <Color x:Key="Gray600">#404040</Color>
-    <Color x:Key="Gray900">#212121</Color>
-    <Color x:Key="Gray950">#141414</Color>
+    <!--  Superfícies  -->
+    <Color x:Key="PageBackground">#221A15</Color>
+    <Color x:Key="BarBackground">#1A130F</Color>
+    <Color x:Key="Surface">#2E241D</Color>
+    <!--  Contorno discreto (cards, divisores) e contorno de campos editáveis  -->
+    <Color x:Key="Outline">#4A3A2E</Color>
+    <Color x:Key="OutlineStrong">#8A6F58</Color>
+
+    <!--  Textos  -->
+    <Color x:Key="TextPrimary">#F3E9DA</Color>
+    <Color x:Key="TextSecondary">#C9B59C</Color>
+    <Color x:Key="TextDisabled">#8A7665</Color>
+
+    <!--  Ações  -->
+    <Color x:Key="Primary">#D08C4A</Color>
+    <Color x:Key="OnPrimary">#221A15</Color>
+    <Color x:Key="DangerButton">#943126</Color>
+
+    <!--  Estados  -->
+    <Color x:Key="Success">#9DB574</Color>
+    <Color x:Key="Warning">#E8B04A</Color>
+    <Color x:Key="Danger">#E58A72</Color>
+    <Color x:Key="Inactive">#8A7665</Color>
+
+    <!--  As estrelas são PNG (star_solid/star_empty), na cor #E8B04A  -->
 
 </ResourceDictionary>

@@ -46,6 +46,7 @@ namespace Services
             context.BookHistoric.RemoveRange(context.BookHistoric);
             context.BookHistoricItem.RemoveRange(context.BookHistoricItem);
             context.ApiOperationQueue.RemoveRange(context.ApiOperationQueue);
+            context.SyncCursor.RemoveRange(context.SyncCursor);
 
             await context.SaveChangesAsync();
         }

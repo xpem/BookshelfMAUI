@@ -19,12 +19,13 @@
                 FontFamily="FontAwesome"
                 FontSize="17"
                 Text="{x:Static Icons:IconFont.Swatchbook}"
-                TextColor="{StaticResource White}"
+                TextColor="{StaticResource TextPrimary}"
                 VerticalOptions="Center" />
             <Label
+                FontFamily="PlayfairDisplayMedium"
                 FontSize="17"
                 Text="{Binding PageTitle}"
-                TextColor="{StaticResource White}"
+                TextColor="{StaticResource TextPrimary}"
                 VerticalOptions="Center" />
         </HorizontalStackLayout>
     </Shell.TitleView>
@@ -67,78 +68,65 @@
                     <CollectionView.ItemTemplate>
                         <DataTemplate x:DataType="model:UIBookItem">
                             <Border
-                                Margin="0,0,0,5"
+                                Margin="0,0,0,8"
                                 Padding="10"
-                                BackgroundColor="#101923"
-                                Stroke="{StaticResource ActiveColor}"
+                                BackgroundColor="{StaticResource Surface}"
+                                Stroke="{StaticResource Outline}"
                                 StrokeShape="RoundRectangle 10">
-                                <StackLayout HorizontalOptions="Fill" Orientation="Vertical">
-                                    <Label
-                                        Padding="0,0,0,10"
-                                        FontFamily="EBGaramondSemiBold"
-                                        FontSize="20"
-                                        LineBreakMode="TailTruncation"
-                                        MaxLines="1"
-                                        Text="{Binding Title}"
-                                        TextColor="White"
+                                <Grid ColumnDefinitions="80,*" ColumnSpacing="14">
+                                    <Border
+                                        BackgroundColor="{StaticResource BarBackground}"
+                                        HeightRequest="120"
+                                        StrokeShape="RoundRectangle 4"
+                                        StrokeThickness="0"
                                         VerticalOptions="Start"
-                                        VerticalTextAlignment="Start" />
-                                    <Label
-                                        FontFamily="EBGaramondItalic"
-                                        FontSize="15"
-                                        LineBreakMode="TailTruncation"
-                                        MaxLines="2"
-                                        Text="{Binding SubtitleAndVol, StringFormat='{0}'}"
-                                        TextColor="White"
-                                        VerticalOptions="Start"
-                                        VerticalTextAlignment="Start" />
-                                    <Grid HeightRequest="150" HorizontalOptions="Fill">
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="20" />
-                                            <RowDefinition Height="20" />
-                                            <RowDefinition Height="40" />
-                                            <RowDefinition Height="*" />
-                                        </Grid.RowDefinitions>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="3*" />
-                                            <ColumnDefinition Width="6*" />
-                                        </Grid.ColumnDefinitions>
-                                        <Image
-                                            Grid.RowSpan="4"
-                                            Grid.Column="1"
-                                            Aspect="AspectFit"
-                                            HorizontalOptions="End"
-                                            IsVisible="{Binding CoverIsVisible}"
-                                            Source="{Binding Cover}" />
+                                        WidthRequest="80">
+                                        <Image Aspect="AspectFill" Source="{Binding Cover}" />
+                                    </Border>
+                                    <VerticalStackLayout Grid.Column="1" Spacing="3">
+                                        <Label
+                                            FontFamily="PlayfairDisplayMedium"
+                                            FontSize="19"
+                                            LineBreakMode="TailTruncation"
+                                            MaxLines="2"
+                                            Text="{Binding Title}"
+                                            TextColor="{StaticResource TextPrimary}" />
+                                        <Label
+                                            FontFamily="EBGaramondItalic"
+                                            FontSize="15"
+                                            LineBreakMode="TailTruncation"
+                                            MaxLines="1"
+                                            Text="{Binding SubtitleAndVol}"
+                                            TextColor="{StaticResource TextPrimary}">
+                                            <Label.Triggers>
+                                                <DataTrigger
+                                                    Binding="{Binding SubtitleAndVol}"
+                                                    TargetType="Label"
+                                                    Value="">
+                                                    <Setter Property="IsVisible" Value="False" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
                                         <Label
                                             FontFamily="EBGaramondRegular"
-                                            FontSize="15"
-                                            HorizontalTextAlignment="Start"
+                                            FontSize="16"
                                             LineBreakMode="TailTruncation"
+                                            MaxLines="1"
                                             Text="{Binding Authors}"
-                                            TextColor="#98BDD3"
-                                            VerticalTextAlignment="Start" />
+                                            TextColor="{StaticResource TextSecondary}" />
                                         <Label
-                                            Grid.Row="1"
-                                            Grid.Column="0"
                                             FontFamily="EBGaramondRegular"
                                             FontSize="15"
-                                            HorizontalTextAlignment="Start"
-                                            LineBreakMode="TailTruncation"
                                             Text="{Binding Pages, StringFormat='Páginas: {0:F0}'}"
-                                            TextColor="White"
-                                            VerticalTextAlignment="Start" />
+                                            TextColor="{StaticResource TextSecondary}" />
                                         <components:RatingBar
-                                            Grid.Row="2"
-                                            Grid.Column="0"
-                                            HeightIcons="15"
+                                            HeightIcons="16"
                                             HorizontalOptions="Start"
                                             IsEnabled="False"
                                             IsVisible="{Binding RateIsVisible}"
-                                            Rate="{Binding Rate}"
-                                            VerticalOptions="Start" />
-                                    </Grid>
-                                </StackLayout>
+                                            Rate="{Binding Rate}" />
+                                    </VerticalStackLayout>
+                                </Grid>
                             </Border>
                         </DataTemplate>
                     </CollectionView.ItemTemplate>
@@ -148,7 +136,7 @@
                             IsRunning="{Binding IsBusy}"
                             IsVisible="{Binding IsBusy}"
                             VerticalOptions="Center"
-                            Color="{StaticResource ActiveColor}" />
+                            Color="{StaticResource Primary}" />
                     </CollectionView.Footer>
                 </CollectionView>
             </Border>

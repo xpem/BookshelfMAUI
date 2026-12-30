@@ -6,7 +6,7 @@
         x:Key="ContentPage"
         ApplyToDerivedTypes="True"
         TargetType="ContentPage">
-        <Setter Property="BackgroundColor" Value="{StaticResource MainBackgroundColor}" />
+        <Setter Property="BackgroundColor" Value="{StaticResource PageBackground}" />
     </Style>
 
     <!--  Main StackLayout  -->
@@ -20,24 +20,24 @@
     </Style>
 
     <Style x:Key="Entry" TargetType="Entry">
-        <Setter Property="TextColor" Value="{StaticResource White}" />
+        <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
         <Setter Property="BackgroundColor" Value="Transparent" />
-        <Setter Property="FontFamily" Value="EBGaramondSemibold" />
+        <Setter Property="FontFamily" Value="EBGaramondSemiBold" />
         <Setter Property="FontSize" Value="18" />
-        <Setter Property="PlaceholderColor" Value="{StaticResource Gray200}" />
+        <Setter Property="PlaceholderColor" Value="{StaticResource TextSecondary}" />
         <Setter Property="MinimumHeightRequest" Value="50" />
         <Setter Property="Margin" Value="5,0,0,0" />
     </Style>
 
     <Style x:Key="LblEntry" TargetType="Label">
-        <Setter Property="TextColor" Value="{StaticResource White}" />
+        <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
         <Setter Property="FontFamily" Value="EBGaramondRegular" />
         <Setter Property="HeightRequest" Value="18" />
         <Setter Property="Margin" Value="0,0,0,5" />
     </Style>
 
     <Style x:Key="LblHEntry" TargetType="Label">
-        <Setter Property="TextColor" Value="{StaticResource Gray100}" />
+        <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
         <Setter Property="BackgroundColor" Value="Transparent" />
         <Setter Property="FontFamily" Value="OpenSansSemibold" />
         <Setter Property="FontSize" Value="14" />
@@ -48,7 +48,7 @@
                     <VisualState x:Name="Normal" />
                     <VisualState x:Name="Disabled">
                         <VisualState.Setters>
-                            <Setter Property="TextColor" Value="{StaticResource Gray300}" />
+                            <Setter Property="TextColor" Value="{StaticResource TextDisabled}" />
                         </VisualState.Setters>
                     </VisualState>
                 </VisualStateGroup>
@@ -59,8 +59,8 @@
     <Style x:Key="BtnPrimary" TargetType="Button">
         <Setter Property="VerticalOptions" Value="Fill" />
         <Setter Property="HorizontalOptions" Value="Fill" />
-        <Setter Property="BackgroundColor" Value="{StaticResource PrimaryColor}" />
-        <Setter Property="TextColor" Value="{StaticResource Black}" />
+        <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+        <Setter Property="TextColor" Value="{StaticResource OnPrimary}" />
         <Setter Property="CornerRadius" Value="5" />
         <Setter Property="FontFamily" Value="EBGaramondBold" />
         <Setter Property="FontSize" Value="20" />
@@ -68,9 +68,9 @@
     </Style>
 
     <Style TargetType="Picker">
-        <Setter Property="TextColor" Value="{StaticResource White}" />
+        <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
         <Setter Property="HorizontalTextAlignment" Value="Center" />
-        <Setter Property="TitleColor" Value="{StaticResource White}" />
+        <Setter Property="TitleColor" Value="{StaticResource TextPrimary}" />
         <Setter Property="BackgroundColor" Value="Transparent" />
         <Setter Property="FontFamily" Value="EBGaramondRegular" />
         <Setter Property="FontSize" Value="18" />
@@ -82,8 +82,8 @@
                     <VisualState x:Name="Normal" />
                     <VisualState x:Name="Disabled">
                         <VisualState.Setters>
-                            <Setter Property="TextColor" Value="{StaticResource Gray600}" />
-                            <Setter Property="TitleColor" Value="{StaticResource Gray600}" />
+                            <Setter Property="TextColor" Value="{StaticResource TextDisabled}" />
+                            <Setter Property="TitleColor" Value="{StaticResource TextDisabled}" />
                         </VisualState.Setters>
                     </VisualState>
                 </VisualStateGroup>
@@ -94,8 +94,8 @@
     <Style x:Key="EntryBorders" TargetType="Border">
         <Setter Property="Padding" Value="-5,0,0,0" />
         <Setter Property="HorizontalOptions" Value="Fill" />
-        <Setter Property="BackgroundColor" Value="#101923" />
-        <Setter Property="Stroke" Value="{StaticResource ActiveColor}" />
+        <Setter Property="BackgroundColor" Value="{StaticResource Surface}" />
+        <Setter Property="Stroke" Value="{StaticResource OutlineStrong}" />
         <Setter Property="StrokeShape" Value="RoundRectangle 5" />
         <Setter Property="VisualStateManager.VisualStateGroups">
             <VisualStateGroupList>
@@ -103,7 +103,7 @@
                     <VisualState x:Name="Normal" />
                     <VisualState x:Name="Disabled">
                         <VisualState.Setters>
-                            <Setter Property="Stroke" Value="#2B659B" />
+                            <Setter Property="Stroke" Value="{StaticResource Outline}" />
                         </VisualState.Setters>
                     </VisualState>
                 </VisualStateGroup>

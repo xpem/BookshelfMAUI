@@ -33,6 +33,12 @@ namespace Repos.Interfaces
 
         Task<List<Book>> GetPendingPushAsync(int uid);
 
+        /// <summary>
+        /// Puts back in the push queue books left as Pushing by an app shutdown and books
+        /// marked as Synced that never received a server id.
+        /// </summary>
+        Task<int> RequeueUnsentBooksAsync(int uid);
+
         Task SetSyncStatusAsync(int localId, BookSyncStatus status);
 
         Task SetExternalIdAndSyncedAsync(int localId, int externalId);

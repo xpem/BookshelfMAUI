@@ -16,6 +16,8 @@ namespace Services.Books.Sync
             return await syncCursorRepo.GetAsync(SyncCursorKeys.Book);
         }
 
+        public async Task RequeueUnsentAsync(int uid) => await bookDAL.RequeueUnsentBooksAsync(uid);
+
         public async Task ApiToLocalSync(int uid, DateTime lastUpdate)
         {
 
@@ -50,6 +52,8 @@ namespace Services.Books.Sync
                     }
                     else break;
                 }
+                else if (respGetBooksByLastUpdate?.TryRefreshToken == true)
+                    throw new UnauthorizedAccessException("Session expired and could not be refreshed.");
                 else throw new BookshelfAPIException("Erro ao tentar utilizar a api do UniqueServer/bookshelf/books: " + respGetBooksByLastUpdate?.ErrorMessage);
 
                 page++;
@@ -104,10 +108,15 @@ namespace Services.Books.Sync
                 }
                 else
                 {
-                    // Even if not updating, persist BookId from server if local is missing
-                    if ((!localBook.BookId.HasValue || localBook.BookId == Guid.Empty) && apiBook.BookId.HasValue && apiBook.BookId != Guid.Empty)
+                    // Even if not updating, persist the server identifiers missing locally
+                    bool missingBookId = (!localBook.BookId.HasValue || localBook.BookId == Guid.Empty) && apiBook.BookId.HasValue && apiBook.BookId != Guid.Empty;
+                    bool missingId = localBook.Id is null && apiBook.Id is not null;
+
+                    if (missingBookId || missingId)
                     {
-                        localBook.BookId = apiBook.BookId;
+                        if (missingBookId)
+                            localBook.BookId = apiBook.BookId;
+
                         localBook.Id = apiBook.Id;
                         await bookDAL.UpdateAsync(localBook);
                     }
@@ -169,7 +178,21 @@ namespace Services.Books.Sync
             {
                 ServiceResponse response;
 
-                if (book.Id is not null && book.Id > 0)
+                if (book.Inactive)
+                {
+                    // Deletion has its own endpoint: the server ignores Inactive on PUT/POST.
+                    // Without a server ID the book never got there, so there is nothing to delete.
+                    if (book.Id > 0)
+                    {
+                        response = await booksApiBLL.InactivateAsync(book.Id.Value);
+
+                        if (!response.Success)
+                            throw new Exception($"Failed to inactivate book {book.LocalId}: {response.Content}");
+                    }
+
+                    await bookDAL.SetSyncStatusAsync(book.LocalId, BookSyncStatus.Synced);
+                }
+                else if (book.Id is not null && book.Id > 0)
                 {
                     // Already has server ID — PUT to update
                     response = await booksApiBLL.UpdateAsync(book);

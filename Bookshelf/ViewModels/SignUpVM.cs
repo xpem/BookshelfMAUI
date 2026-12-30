@@ -38,7 +38,7 @@ namespace Bookshelf.ViewModels
                 validInformation = false;
             else if (!Validations.ValidateEmail(Email))
             {
-                _ = Application.Current.Windows[0].Page.DisplayAlert("Aviso", "Digite um email válido", null, "Ok");
+                _ = Application.Current.Windows[0].Page.DisplayAlertAsync("Aviso", "Digite um email válido", null, "Ok");
                 return false;
             }
 
@@ -49,7 +49,7 @@ namespace Bookshelf.ViewModels
             else if (!ConfirmPassword.Equals(Password, StringComparison.CurrentCultureIgnoreCase)) validInformation = false;
 
             if (!validInformation)
-                _ = Application.Current.Windows[0].Page.DisplayAlert("Aviso", "Preencha os campos e confirme a senha corretamente", null, "Ok");
+                _ = Application.Current.Windows[0].Page.DisplayAlertAsync("Aviso", "Preencha os campos e confirme a senha corretamente", null, "Ok");
 
             return validInformation;
         }
@@ -59,7 +59,7 @@ namespace Bookshelf.ViewModels
         {
             if (!(Connectivity.NetworkAccess == NetworkAccess.Internet))
             {
-                _ = await Application.Current.Windows[0].Page.DisplayAlert("Aviso", "Sem conexão com a internet", null, "Ok");
+                _ = await Application.Current.Windows[0].Page.DisplayAlertAsync("Aviso", "Sem conexão com a internet", null, "Ok");
                 return;
             }
 
@@ -71,10 +71,10 @@ namespace Bookshelf.ViewModels
                 Models.Responses.ServiceResponse resp = await userBLL.AddUser(name, email, password);
 
                 if (!resp.Success)
-                    await Application.Current.Windows[0].Page.DisplayAlert("Erro", "Não foi possível cadastrar o usuário!", null, "Ok");
+                    await Application.Current.Windows[0].Page.DisplayAlertAsync("Erro", "Não foi possível cadastrar o usuário!", null, "Ok");
                 else
                 {
-                    bool res = await Application.Current.Windows[0].Page.DisplayAlert("Aviso", "Usuário cadastrado!", null, "Ok");
+                    bool res = await Application.Current.Windows[0].Page.DisplayAlertAsync("Aviso", "Usuário cadastrado!", null, "Ok");
 
                     if (!res)
                         await Shell.Current.GoToAsync("..");

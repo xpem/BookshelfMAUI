@@ -67,7 +67,7 @@ public partial class App : Application
         InitializeComponent();
     }
 
-    private static void WriteCrashLog(string source, string content)
+    internal static void WriteCrashLog(string source, string content)
     {
         try
         {

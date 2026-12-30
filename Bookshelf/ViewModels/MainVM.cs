@@ -15,11 +15,7 @@ namespace Bookshelf.ViewModels
 
         private string illRead, reading, read, interrupted;
 
-        private string version = ((App)Application.Current).Version;
-
         private Color isSync, isConnected;
-
-        public string Version { get => version; set { if (version != value) { SetProperty(ref (version), value); } } }
 
         public string IllRead { get => illRead; set { if (illRead != value) { SetProperty(ref (illRead), value); } } }
 
@@ -59,7 +55,7 @@ namespace Bookshelf.ViewModels
             }
             else
             {
-                IsSync = Colors.Gray;
+                IsSync = Utils.AppColors.Inactive;
 
                 IllRead = Reading = Read = Interrupted = "...";
 
@@ -87,19 +83,19 @@ namespace Bookshelf.ViewModels
             try
             {
                 if (!(Connectivity.NetworkAccess == NetworkAccess.Internet))
-                    IsConnected = Colors.Red;
+                    IsConnected = Utils.AppColors.Danger;
                 else
                 {
-                    IsConnected = Colors.Green;
+                    IsConnected = Utils.AppColors.Success;
 
                     switch (SyncService.Synchronizing)
                     {
-                        case SyncStatus.Processing: IsSync = Colors.Green; break;
+                        case SyncStatus.Processing: IsSync = Utils.AppColors.Success; break;
                         case SyncStatus.Sleeping:
 
                             await Task.Run(GetBookshelfTotalsAsync);
 
-                            IsSync = Colors.Gray;
+                            IsSync = Utils.AppColors.Inactive;
 
                             //after finish first sync, enable the grid for access
                             if (firstSyncIsRunnig)
@@ -112,7 +108,7 @@ namespace Bookshelf.ViewModels
 
                             break;
                         case SyncStatus.ServerOff:
-                            IsSync = Colors.Red;
+                            IsSync = Utils.AppColors.Danger;
                             break;
                         case SyncStatus.Unauthorized:
                             MainThread.BeginInvokeOnMainThread(() => { ReSignAsync(); });
@@ -140,6 +136,9 @@ namespace Bookshelf.ViewModels
             syncService.ThreadIsRunning = false;
 
             syncService.Timer?.Dispose();
+
+            //avoids navigating again on the next check
+            SyncService.Synchronizing = SyncStatus.Sleeping;
 
             await GoToAsync($"//{nameof(SignIn)}");
         }

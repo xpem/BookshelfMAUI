@@ -17,6 +17,12 @@ namespace Bookshelf.Services.Sync
 
         public bool ThreadIsRunning { get; set; } = false;
 
+        private int syncInProgress;
+
+        private bool unsentRequeued;
+
+        private string lastError;
+
         public void StartThread()
         {
             if (!ThreadIsRunning)
@@ -43,51 +49,82 @@ namespace Bookshelf.Services.Sync
 
         public async Task ExecSyncAsync()
         {
+            // Only one cycle at a time. The running cycle rearms the timer when it finishes.
+            if (Interlocked.CompareExchange(ref syncInProgress, 1, 0) != 0)
+                return;
+
             try
             {
-                UserDTO user = userBLL.GetAsync().Result;
+                UserDTO user = await userBLL.GetAsync();
 
-                if (user != null && Synchronizing != SyncStatus.Processing)
+                if (user != null)
                 {
                     Synchronizing = SyncStatus.Processing;
 
+                    if (!unsentRequeued)
+                    {
+                        await booksSyncBLL.RequeueUnsentAsync(user.Id);
+                        unsentRequeued = true;
+                    }
+
                     if (Connectivity.NetworkAccess == NetworkAccess.Internet)
                     {
-                        // Pull: server ? local (uses server-anchored cursor)
-                        await booksSyncBLL.ApiToLocalSync(user.Id, user.LastUpdate);
+                        // Pull: server -> local (uses server-anchored cursor)
+                        await booksSyncBLL.ApiToLocalSync(user.Id, await booksSyncBLL.GetLastUpdatedAtAsync());
 
-                        // Push: local ? server (pending books)
+                        // Push: local -> server (pending books)
                         await booksSyncBLL.PushPendingAsync(user.Id);
 
-                        await BookHistoricSyncService.ApiToLocalSync(user.Id, user.LastUpdate);
+                        await BookHistoricSyncService.ApiToLocalSync(user.Id, await BookHistoricSyncService.GetLastCreatedAtAsync());
 
                         userBLL.UpdateLocalUserLastUpdate(user.Id);
                     }
-                    
-                    Synchronizing = SyncStatus.Sleeping;
                 }
-            }
-            catch (HttpRequestException ex)
-            {
-                if (ex.InnerException != null && ex.InnerException.Message.Contains("No connection could be made because the target machine actively refused it."))
-                    Synchronizing = SyncStatus.ServerOff;
-                else throw ex;
+
+                Synchronizing = SyncStatus.Sleeping;
+                lastError = null;
             }
             catch (UnauthorizedAccessException ex)
             {
                 Synchronizing = SyncStatus.Unauthorized;
+                LogError(ex);
             }
-            catch
+            catch (Exception ex)
             {
-                throw;
+                // Runs from an async void timer callback: rethrowing would close the app.
+                // The next cycle tries again.
+                Synchronizing = SyncStatus.ServerOff;
+                LogError(ex);
             }
             finally
             {
-                Timer?.Change(Interval, Timeout.Infinite);
-
-                if (Synchronizing != SyncStatus.Unauthorized)
-                    Synchronizing = SyncStatus.Sleeping;
+                Interlocked.Exchange(ref syncInProgress, 0);
+                RearmTimer();
             }
+        }
+
+        private void RearmTimer()
+        {
+            if (!ThreadIsRunning)
+                return;
+
+            try
+            {
+                Timer?.Change(Interval, Timeout.Infinite);
+            }
+            catch (ObjectDisposedException) { /* signed out during the cycle */ }
+        }
+
+        /// <summary>
+        /// Logs an error once, not every 30 seconds while it repeats.
+        /// </summary>
+        private void LogError(Exception ex)
+        {
+            if (ex.Message == lastError)
+                return;
+
+            lastError = ex.Message;
+            App.WriteCrashLog("Sync", ex.ToString());
         }
     }
 }

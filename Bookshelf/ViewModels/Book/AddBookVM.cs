@@ -387,7 +387,7 @@ namespace Bookshelf.ViewModels.Book
                         await toast.Show();
                     }
                     else
-                        await Application.Current.Windows[0].Page.DisplayAlert("", mensagem, null, "Ok");
+                        await Application.Current.Windows[0].Page.DisplayAlertAsync("", mensagem, null, "Ok");
 
                     await Shell.Current.GoToAsync("..");
 
@@ -535,7 +535,7 @@ namespace Bookshelf.ViewModels.Book
             }
 
             if (!ValidInfo)
-                await Application.Current.Windows[0].Page.DisplayAlert("Aviso", "Preencha os campos obrigatórios", null, "Ok");
+                await Application.Current.Windows[0].Page.DisplayAlertAsync("Aviso", "Preencha os campos obrigatórios", null, "Ok");
 
             return ValidInfo;
         }

@@ -53,7 +53,7 @@ namespace ServiceTests.User
             string email = "emanuel_teste@email.com";
             string password = "111212";
 
-            ApiResp tokenResponse = new() { Success = false, Content = "User/Password incorrect", Error = ErrorTypes.WrongEmailOrPassword };
+            ApiResp tokenResponse = new() { Success = false, Content = "User/Password incorrect", ErrorCode = ErrorCodeTypes.InvalidUserPasswordLogin };
 
             UserApiRepo.Setup(x => x.GetTokenAsync(email, password)).ReturnsAsync(tokenResponse);
 
@@ -63,7 +63,7 @@ namespace ServiceTests.User
 
             if (respSignIn != null && !respSignIn.Success)
             {
-                Assert.AreEqual(respSignIn.Error, ErrorTypes.WrongEmailOrPassword);
+                Assert.AreEqual(ErrorCodeTypes.InvalidUserPasswordLogin, respSignIn.ErrorCode);
             }
             else
                 Assert.Fail();
