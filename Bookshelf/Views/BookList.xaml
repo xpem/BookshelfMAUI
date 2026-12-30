@@ -60,11 +60,23 @@
                 BackgroundColor="Transparent"
                 StrokeShape="RoundRectangle 10">
                 <CollectionView
+                    EmptyView="{Binding EmptyMessage}"
                     ItemsSource="{Binding BooksList}"
                     RemainingItemsThreshold="2"
                     RemainingItemsThresholdReachedCommand="{Binding LoadMoreCommand}"
                     SelectionChanged="CollectionView_SelectionChanged"
                     SelectionMode="Single">
+                    <CollectionView.EmptyViewTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <Label
+                                Margin="20"
+                                FontFamily="EBGaramondItalic"
+                                FontSize="18"
+                                HorizontalTextAlignment="Center"
+                                Text="{Binding .}"
+                                TextColor="{StaticResource TextSecondary}" />
+                        </DataTemplate>
+                    </CollectionView.EmptyViewTemplate>
                     <CollectionView.ItemTemplate>
                         <DataTemplate x:DataType="model:UIBookItem">
                             <Border
@@ -81,7 +93,14 @@
                                         StrokeThickness="0"
                                         VerticalOptions="Start"
                                         WidthRequest="80">
-                                        <Image Aspect="AspectFill" Source="{Binding Cover}" />
+                                        <Grid>
+                                            <!--  Capa neutra atrás da real: aparece se o livro não tem capa, ou se ela não carregou  -->
+                                            <Image Aspect="AspectFill" Source="cover_default.png" />
+                                            <Image
+                                                Aspect="AspectFill"
+                                                IsVisible="{Binding CoverIsVisible}"
+                                                Source="{Binding Cover}" />
+                                        </Grid>
                                     </Border>
                                     <VerticalStackLayout Grid.Column="1" Spacing="3">
                                         <Label

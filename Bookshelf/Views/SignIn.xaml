@@ -37,6 +37,7 @@
                         Text="{x:Static Icons:IconFont.BookReader}" />
 
                     <components:BorderedEntry
+                        Keyboard="Email"
                         LabelText="Email"
                         MaxLength="250"
                         Text="{Binding Email}" />
@@ -50,7 +51,6 @@
                         Margin="0,10,0,20"
                         Command="{Binding SignInCommand}"
                         ContentLayout="Left, 10"
-                        IsEnabled="{Binding BtnSignEnabled}"
                         SemanticProperties.Description="{Binding SignInText}"
                         SemanticProperties.Hint="Botão para acessar com usuário e senha"
                         Style="{StaticResource BtnPrimary}"

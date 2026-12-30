@@ -15,9 +15,9 @@ namespace ApiRepo
         /// <summary>
         /// Fields requested from the API — keeps response payload small.
         /// </summary>
-        private const string Fields = "key,title,subtitle,author_name,first_publish_year,cover_i,number_of_pages_median,publisher,isbn,language,editions,editions.title,editions.subtitle,editions.cover_i";
+        private const string Fields = "key,title,subtitle,author_name,first_publish_year,cover_i,number_of_pages_median,language,editions,editions.title,editions.subtitle,editions.cover_i";
 
-        private static readonly HttpClient _httpClient = new();
+        private static readonly HttpClient _httpClient = new() { Timeout = TimeSpan.FromSeconds(20) };
 
         static OpenLibraryApiRepo()
         {
@@ -31,7 +31,7 @@ namespace ApiRepo
         /// <param name="search">Title query string.</param>
         /// <param name="page">1-based page number.</param>
         /// <param name="limit">Results per page (default 10).</param>
-        public static async Task<ApiResp> GetBooksByTitleAsync(string search, int page, int limit = 10)
+        public static async Task<ApiResp> GetBooksByTitleAsync(string search, int page, int limit = 10, CancellationToken cancellationToken = default)
         {
             StringBuilder url = new();
             url.Append($"{BaseUrl}?q={Uri.EscapeDataString(search)}");
@@ -45,13 +45,14 @@ namespace ApiRepo
 
             try
             {
-                HttpResponseMessage httpResponse = await _httpClient.GetAsync(url.ToString());
+                HttpResponseMessage httpResponse = await _httpClient.GetAsync(url.ToString(), cancellationToken);
 
                 return new ApiResp()
                 {
                     Success = httpResponse.IsSuccessStatusCode,
+                    StatusCode = (int)httpResponse.StatusCode,
                     ErrorCode = httpResponse.StatusCode == HttpStatusCode.Unauthorized ? ErrorCodeTypes.Unauthorized : ErrorCodeTypes.Unknown,
-                    Content = await httpResponse.Content.ReadAsStringAsync()
+                    Content = await httpResponse.Content.ReadAsStringAsync(cancellationToken)
                 };
             }
             catch { throw; }

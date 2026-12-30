@@ -28,12 +28,27 @@
         <Label
             Margin="0,0,0,10"
             HorizontalOptions="Center"
-            Text="Sincronizando..."
+            HorizontalTextAlignment="Center"
+            Text="{Binding Message}"
             TextColor="{StaticResource TextPrimary}"
             VerticalOptions="Center" />
         <ProgressBar
             Margin="5,0,5,0"
             Progress="{Binding Progress}"
             ProgressColor="{StaticResource Primary}" />
+        <VerticalStackLayout
+            Margin="20"
+            IsVisible="{Binding HasFailed}"
+            Spacing="10">
+            <Button
+                Command="{Binding RetryCommand}"
+                Style="{StaticResource BtnPrimary}"
+                Text="Tentar de novo" />
+            <Button
+                BackgroundColor="Transparent"
+                Command="{Binding ContinueCommand}"
+                Text="Continuar sem sincronizar"
+                TextColor="{StaticResource TextPrimary}" />
+        </VerticalStackLayout>
     </VerticalStackLayout>
 </ContentPage>

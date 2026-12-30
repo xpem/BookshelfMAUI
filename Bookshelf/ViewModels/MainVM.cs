@@ -5,14 +5,13 @@ using CommunityToolkit.Mvvm.Input;
 using Models;
 using Models.DTOs;
 using Services.Books.Interfaces;
-using System.Windows.Input;
+using Services.Sync;
+using Services.User;
 
 namespace Bookshelf.ViewModels
 {
-    public partial class MainVM(IBookService _booksServices, ISyncService syncService) : ViewModelBase
+    public partial class MainVM(IBookService _booksServices, ISyncService syncService, IUserService userService) : ViewModelBase
     {
-        private bool firstSyncIsRunnig = true;
-
         private string illRead, reading, read, interrupted;
 
         private Color isSync, isConnected;
@@ -27,19 +26,16 @@ namespace Bookshelf.ViewModels
 
         public Color IsSync { get => isSync; set { if (value != isSync) { SetProperty(ref (isSync), value); } } }
 
-        private double frmMainOpacity;
+        private string syncText;
 
-        public double FrmMainOpacity { get => frmMainOpacity; set { if (frmMainOpacity != value) { frmMainOpacity = value; OnPropertyChanged(nameof(FrmMainOpacity)); } } }
-
-        private bool frmMainIsEnabled;
-
-        public bool FrmMainIsEnabled { get => frmMainIsEnabled; set { if (value != frmMainIsEnabled) { frmMainIsEnabled = value; OnPropertyChanged(nameof(FrmMainIsEnabled)); } } }
+        /// <summary>
+        /// the state of the synchronization, in words
+        /// </summary>
+        public string SyncText { get => syncText; set => SetProperty(ref syncText, value); }
 
         public Color IsConnected { get => isConnected; set { if (value != isConnected) { isConnected = value; OnPropertyChanged(nameof(IsConnected)); } } }
 
         private CancellationTokenSource monitorCts;
-
-        private int Interval = 3000;
 
         private string lastMonitorError;
 
@@ -52,12 +48,16 @@ namespace Bookshelf.ViewModels
                 return;
             }
 
-            IsSync = Utils.AppColors.Inactive;
+            ClearWhenSignedOut();
 
-            IllRead = Reading = Read = Interrupted = "...";
+            //when returning from another page, keeps the last totals until the new ones are read
+            if (IllRead is null)
+                ClearAccountData();
 
             StartMonitor();
         }
+
+        protected override void ClearAccountData() => IllRead = Reading = Read = Interrupted = "...";
 
         [RelayCommand]
         private void Disappearing() => StopMonitor();
@@ -65,10 +65,6 @@ namespace Bookshelf.ViewModels
         private void StartMonitor()
         {
             StopMonitor();
-
-            FrmMainOpacity = 0.5;
-            firstSyncIsRunnig = true;
-            Interval = 3000;
 
             monitorCts = new CancellationTokenSource();
             _ = MonitorSyncAsync(monitorCts.Token);
@@ -87,17 +83,16 @@ namespace Bookshelf.ViewModels
         /// </summary>
         private async Task MonitorSyncAsync(CancellationToken token)
         {
-            await RunSafelyAsync(GetBookshelfTotalsAsync);
-
             while (!token.IsCancellationRequested)
             {
+                await RunSafelyAsync(CheckSyncAsync);
+
                 try
                 {
-                    await Task.Delay(Interval, token);
+                    //the end of a synchronization is shown sooner
+                    await Task.Delay(SyncService.Synchronizing == SyncStatus.Processing ? 2000 : 10000, token);
                 }
                 catch (OperationCanceledException) { return; }
-
-                await RunSafelyAsync(CheckSyncAsync);
             }
         }
 
@@ -123,59 +118,86 @@ namespace Bookshelf.ViewModels
         }
 
         /// <summary>
-        /// checks if the system is synchronizing.
+        /// updates the totals and the state of the synchronization
         /// </summary>
         private async Task CheckSyncAsync()
         {
-            if (!IsOn)
-                IsConnected = Utils.AppColors.Danger;
+            SyncStatus status = SyncService.Synchronizing;
+
+            await ShowSyncStateAsync(status);
+
+            if (status == SyncStatus.Unauthorized && IsOn)
+                await ReSignAsync();
             else
+                await GetBookshelfTotalsAsync();
+        }
+
+        private async Task ShowSyncStateAsync(SyncStatus status)
+        {
+            //null after sign out
+            if (((App)Application.Current).Uid is not int uid)
+                return;
+
+            int unsynced = await Task.Run(() => _booksServices.CountUnsyncedAsync(uid));
+
+            IsConnected = IsOn ? Utils.AppColors.Success : Utils.AppColors.Danger;
+
+            IsSync = status switch
             {
-                IsConnected = Utils.AppColors.Success;
+                _ when !IsOn => Utils.AppColors.Inactive,
+                SyncStatus.Processing => Utils.AppColors.Success,
+                SyncStatus.Failed => Utils.AppColors.Warning,
+                SyncStatus.ServerOff or SyncStatus.Unauthorized => Utils.AppColors.Danger,
+                _ => Utils.AppColors.Inactive
+            };
 
-                switch (SyncService.Synchronizing)
-                {
-                    case SyncStatus.Processing: IsSync = Utils.AppColors.Success; break;
-                    case SyncStatus.Sleeping:
+            SyncText = SyncDescription.GetShort(status, IsOn, unsynced);
+        }
 
-                        await GetBookshelfTotalsAsync();
+        /// <summary>
+        /// tells what was not synchronized, and offers to try again
+        /// </summary>
+        [RelayCommand]
+        private async Task ShowSync()
+        {
+            try
+            {
+                if (((App)Application.Current).Uid is not int uid)
+                    return;
 
-                        IsSync = Utils.AppColors.Inactive;
+                SyncStatus status = SyncService.Synchronizing;
+                bool isOnline = IsOn;
+                int unsynced = await _booksServices.CountUnsyncedAsync(uid);
+                UserDTO user = await userService.GetAsync();
 
-                        //after finish first sync, enable the grid for access
-                        if (firstSyncIsRunnig)
-                        {
-                            FrmMainOpacity = 1;
-                            firstSyncIsRunnig = false;
-                            FrmMainIsEnabled = false;
-                        }
-                        else { FrmMainIsEnabled = true; }
+                string details = SyncDescription.GetDetails(status, isOnline, unsynced, user?.LastUpdate ?? DateTime.MinValue, syncService.LastError);
+                bool canSync = isOnline && status != SyncStatus.Processing;
 
-                        break;
-                    case SyncStatus.ServerOff:
-                        IsSync = Utils.AppColors.Danger;
-                        break;
-                    case SyncStatus.Unauthorized:
-                        await ReSignAsync();
-                        break;
-                }
+                bool syncNow = await Application.Current.Windows[0].Page.DisplayAlertAsync(
+                    SyncDescription.GetShort(status, isOnline, unsynced), details, canSync ? "Sincronizar agora" : null, "Fechar");
+
+                if (!syncNow)
+                    return;
+
+                await ShowSyncStateAsync(SyncStatus.Processing);
+                await ShowSyncStateAsync(await syncService.ExecSyncAsync());
+                await GetBookshelfTotalsAsync();
             }
-
-            //while the first sync is not finished, checks every two seconds, then every ten
-            Interval = firstSyncIsRunnig ? 2000 : 10000;
+            catch (Exception ex)
+            {
+                App.WriteCrashLog(nameof(MainVM), ex.ToString());
+                await ShowMessageAsync("Não foi possível verificar a sincronização.");
+            }
         }
 
         private async Task ReSignAsync()
         {
             StopMonitor();
 
-            //finalize sync thread process
-            syncService.ThreadIsRunning = false;
+            //also clears the status, which avoids navigating again on the next check
+            await syncService.StopAsync();
 
-            syncService.Timer?.Dispose();
-
-            //avoids navigating again on the next check
-            SyncService.Synchronizing = SyncStatus.Sleeping;
+            await ShowMessageAsync("Sua sessão expirou. Entre de novo para continuar: seus livros continuam neste aparelho.");
 
             await GoToAsync($"//{nameof(SignIn)}");
         }

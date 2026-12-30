@@ -15,29 +15,45 @@ namespace Bookshelf.ViewModels
         [RelayCommand]
         private async Task UpdatePassword()
         {
-            if (!(Connectivity.NetworkAccess == NetworkAccess.Internet))
+            if (string.IsNullOrWhiteSpace(Email) || !Validations.ValidateEmail(Email.Trim()))
             {
-                await Application.Current.Windows[0].Page.DisplayAlertAsync("Aviso", "Sem conexão com a internet", null, "Ok");
+                await ShowMessageAsync("Digite um email válido");
                 return;
             }
 
-            if (string.IsNullOrEmpty(Email))
+            if (!IsOn)
             {
-                await Application.Current.Windows[0].Page.DisplayAlertAsync("Aviso", "Digite um email válido", null, "Ok");
+                await ShowMessageAsync("Sem conexão com a internet");
                 return;
             }
-            else if (!Validations.ValidateEmail(Email))
-            {
-                await Application.Current.Windows[0].Page.DisplayAlertAsync("Aviso", "Digite um email válido", null, "Ok");
-                return;
-            }
-            else
-            {
-                _ = userBLL.RecoverPassword(Email);
 
-                await Application.Current.Windows[0].Page.DisplayAlertAsync("Aviso", "Email de alteração de senha enviado!", null, "Ok");
+            IsBusy = true;
+
+            try
+            {
+                Models.Responses.ServiceResponse resp = await userBLL.RecoverPassword(Email);
+
+                if (!resp.Success)
+                {
+                    await ShowMessageAsync(resp.ErrorCode == Models.Responses.ErrorCodeTypes.ServerUnavaliable
+                        ? "Servidor indisponível. Tente novamente mais tarde."
+                        : "Não foi possível enviar o email. Confira o endereço digitado.");
+                    return;
+                }
+
+                await ShowMessageAsync("Email de alteração de senha enviado!");
 
                 await Shell.Current.GoToAsync("..");
+            }
+            catch (Exception ex)
+            {
+                App.WriteCrashLog(nameof(UpdatePasswordVM), ex.ToString());
+
+                await ShowMessageAsync("Não foi possível confirmar o envio do email. Tente novamente mais tarde.");
+            }
+            finally
+            {
+                IsBusy = false;
             }
         }
     }

@@ -99,6 +99,7 @@
                             <Button
                                 BackgroundColor="{StaticResource Primary}"
                                 Command="{Binding CallHistoricCommand}"
+                                SemanticProperties.Description="Ver histórico do livro"
                                 Style="{StaticResource ExpanderButton}">
                                 <Button.ImageSource>
                                     <FontImageSource
@@ -111,6 +112,7 @@
                             <Button
                                 BackgroundColor="{StaticResource Primary}"
                                 Command="{Binding NavToUpdateBookCommand}"
+                                SemanticProperties.Description="Editar livro"
                                 Style="{StaticResource ExpanderButton}">
                                 <Button.ImageSource>
                                     <FontImageSource
@@ -123,6 +125,7 @@
                             <Button
                                 BackgroundColor="{StaticResource Primary}"
                                 Command="{Binding InactivateBookCommand}"
+                                SemanticProperties.Description="Excluir livro"
                                 Style="{StaticResource ExpanderButton}">
                                 <Button.ImageSource>
                                     <FontImageSource

@@ -1,10 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Models.DTOs;
 using Repos;
+using Repos.Interfaces;
 
 namespace Services
 {
-    public class BuildDbService(IDbContextFactory<BookshelfDbContext> DbCtx) : IBuildDbService
+    public class BuildDbService(IDbContextFactory<BookshelfDbContext> DbCtx, ITokenRepo tokenRepo) : IBuildDbService
     {
         public async Task Init()
         {
@@ -35,6 +36,8 @@ namespace Services
 
                 context.SaveChanges();
             }
+
+            await tokenRepo.MoveFromDatabaseAsync();
         }
 
         public async Task CleanLocalDatabase()
@@ -49,6 +52,8 @@ namespace Services
             context.SyncCursor.RemoveRange(context.SyncCursor);
 
             await context.SaveChangesAsync();
+
+            await tokenRepo.ClearAsync();
         }
     }
 }

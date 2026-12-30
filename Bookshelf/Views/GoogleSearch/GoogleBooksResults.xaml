@@ -36,6 +36,10 @@
             BindingContext="{Binding BindingContext, Source={x:Reference this}, x:DataType=GoogleBooksResultsVM}"
             Command="{Binding AppearingCommand}"
             EventName="Appearing" />
+        <toolkit:EventToCommandBehavior
+            BindingContext="{Binding BindingContext, Source={x:Reference this}, x:DataType=GoogleBooksResultsVM}"
+            Command="{Binding DisappearingCommand}"
+            EventName="Disappearing" />
     </ContentPage.Behaviors>
     <ContentPage.Content>
         <Grid>
@@ -50,7 +54,7 @@
                 Style="{StaticResource BorderPrimary}">
                 <StackLayout Margin="0" IsEnabled="{Binding IsConnected}">
                     <components:BorderedEntry
-                        LabelText="Digite o título do livro"
+                        LabelText="Digite o título ou autor"
                         MaxLength="100"
                         Text="{Binding SearchText}" />
                 </StackLayout>
@@ -61,8 +65,26 @@
                 Padding="5"
                 BackgroundColor="Transparent"
                 StrokeShape="RoundRectangle 10">
-                <Grid>
+                <Grid RowDefinitions="Auto,*">
+                    <VerticalStackLayout
+                        Padding="10"
+                        IsVisible="{Binding HasMessage}"
+                        Spacing="10">
+                        <Label
+                            FontFamily="EBGaramondRegular"
+                            FontSize="16"
+                            HorizontalTextAlignment="Center"
+                            Text="{Binding Message}"
+                            TextColor="{StaticResource TextPrimary}" />
+                        <Button
+                            Command="{Binding RetryCommand}"
+                            HorizontalOptions="Center"
+                            IsVisible="{Binding HasFailed}"
+                            Style="{StaticResource BtnPrimary}"
+                            Text="Tentar de novo" />
+                    </VerticalStackLayout>
                     <Label
+                        Grid.Row="1"
                         Margin="0,0,0,10"
                         FontFamily="FontAwesome"
                         FontSize="40"
@@ -73,6 +95,7 @@
                         TextColor="{StaticResource Danger}"
                         VerticalOptions="Center" />
                     <CollectionView
+                        Grid.Row="1"
                         IsVisible="{Binding IsConnected}"
                         ItemsSource="{Binding GoogleBooksList}"
                         RemainingItemsThreshold="2"
@@ -115,6 +138,7 @@
                                             <Label
                                                 FontFamily="EBGaramondRegular"
                                                 FontSize="15"
+                                                IsVisible="{Binding HasPageCount}"
                                                 Text="{Binding PageCount, StringFormat='Páginas: {0:F0}'}"
                                                 TextColor="{StaticResource TextSecondary}" />
                                         </VerticalStackLayout>
@@ -139,6 +163,7 @@
                         </CollectionView.Footer>
                     </CollectionView>
                     <Button
+                        Grid.Row="1"
                         Command="{Binding CreateBookCommand}"
                         ContentLayout="Top,0"
                         CornerRadius="50"

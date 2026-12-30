@@ -104,6 +104,7 @@ public static class MauiProgram
         services.AddScoped<IBuildDbService, BuildDbService>();
         services.AddScoped<IBookSyncService, BookSyncService>();
         services.AddScoped<IBooksOperationService, BooksOperationService>();
+        services.AddScoped<global::Services.Sync.SyncCycle>();
 
 
         return services;
@@ -124,6 +125,8 @@ public static class MauiProgram
     {
         services.AddScoped<IBookRepo, BookRepo>();
         services.AddScoped<IBookHistoricRepo, BookHistoricRepo>();
+        services.AddSingleton<ISecureStore, Bookshelf.Services.SecureStore>();
+        services.AddScoped<ITokenRepo, TokenRepo>();
         services.AddScoped<IUserRepo, UserRepo>();
         services.AddScoped<ISyncCursorRepo, SyncCursorRepo>();
 

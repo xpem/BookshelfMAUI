@@ -11,6 +11,13 @@ public partial class SignIn : ContentPage
         BindingContext = loginVM;
     }
 
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+
+        CrashLogLabel.IsVisible = File.Exists(App.CrashLogPath);
+    }
+
     private async void OnViewCrashLogTapped(object sender, TappedEventArgs e)
     {
         if (!File.Exists(App.CrashLogPath))

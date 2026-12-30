@@ -1,57 +1,93 @@
-using Bookshelf.Messages;
+﻿using Bookshelf.Messages;
 using Bookshelf.Services.Sync;
 using Bookshelf.Views;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
-using Models.DTOs;
-using Services;
-using Services.Books.Historic.Sync;
-using Services.Books.Sync;
-using Services.User;
+using Models;
 
 namespace Bookshelf.ViewModels
 {
-    public partial class FirstSyncProcessVM(IUserService userService, IBookSyncService booksSyncService, IBookHistoricSyncService bookHistoricSyncService, ISyncService syncService, IBuildDbService buildDbService, AppShellVM appShellVM) : ViewModelBase
+    public partial class FirstSyncProcessVM(ISyncService syncService) : ViewModelBase
     {
         [ObservableProperty] private double progress;
 
+        string message = "Sincronizando...";
+
+        public string Message { get => message; set => SetProperty(ref message, value); }
+
+        bool hasFailed;
+
+        /// <summary>
+        /// shows the options to try again or to continue without synchronizing
+        /// </summary>
+        public bool HasFailed { get => hasFailed; set => SetProperty(ref hasFailed, value); }
+
         public async Task SynchronizingProcess()
         {
+            if (IsBusy)
+                return;
+
+            IsBusy = true;
+            HasFailed = false;
+            Progress = 0;
+            Message = "Sincronizando...";
+
             try
             {
-                UserDTO user = await userService.GetAsync();
-                DateTime mindate = DateTime.MinValue;
+                SyncStatus status = IsOn
+                    ? await syncService.FirstSyncAsync(new Progress<double>(x => Progress = x))
+                    : SyncStatus.ServerOff;
 
-                if (user != null)
+                switch (status)
                 {
-                    if (Connectivity.NetworkAccess == NetworkAccess.Internet)
-                    {
-                        await booksSyncService.ApiToLocalSync(user.Id, mindate);
-
-                        Progress = 0.25;
-
-                        await booksSyncService.PushPendingAsync(user.Id);
-
-                        Progress = 0.5;
-
-                        await bookHistoricSyncService.ApiToLocalSync(user.Id, mindate);
-
-                        Progress = 0.75;
-
-                        userService.UpdateLocalUserLastUpdate(user.Id);
-
-                        Progress = 1;
-
-                        _ = Task.Run(async () => { await Task.Delay(5000); syncService.StartThread(); });
-
-                        WeakReferenceMessenger.Default.Send(new UserLoggedInMessage());
-
-                        _ = Shell.Current.GoToAsync($"//{nameof(Main)}");
-
-                    }
+                    case SyncStatus.Sleeping:
+                        await GoToMainAsync(syncImmediately: false);
+                        break;
+                    case SyncStatus.Unauthorized:
+                        await Shell.Current.GoToAsync($"//{nameof(SignIn)}");
+                        break;
+                    case SyncStatus.Failed:
+                        ShowFailure("Alguns dados não puderam ser sincronizados.");
+                        break;
+                    default:
+                        ShowFailure(IsOn ? "Não foi possível acessar o servidor." : "Sem conexão com a internet.");
+                        break;
                 }
             }
-            catch (Exception ex) { throw ex; }
+            catch (Exception ex)
+            {
+                App.WriteCrashLog(nameof(FirstSyncProcessVM), ex.ToString());
+                ShowFailure("Ocorreu um erro ao sincronizar.");
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        }
+
+        [RelayCommand]
+        private Task Retry() => SynchronizingProcess();
+
+        /// <summary>
+        /// the periodic synchronization receives what is missing
+        /// </summary>
+        [RelayCommand]
+        private Task Continue() => GoToMainAsync(syncImmediately: true);
+
+        private async Task GoToMainAsync(bool syncImmediately)
+        {
+            syncService.StartThread(syncImmediately);
+
+            WeakReferenceMessenger.Default.Send(new UserLoggedInMessage());
+
+            await Shell.Current.GoToAsync($"//{nameof(Main)}");
+        }
+
+        private void ShowFailure(string text)
+        {
+            Message = text;
+            HasFailed = true;
         }
     }
 }

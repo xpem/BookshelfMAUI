@@ -6,34 +6,34 @@ namespace Repos
 {
     public class BookHistoricRepo(IDbContextFactory<BookshelfDbContext> bookshelfDbContext) : IBookHistoricRepo
     {
-        readonly int pageSize = 10;
-
-        public async Task<List<BookHistoric>> GetBookHistoricByBookIdAsync(int uid, int bookId, int page)
+        public async Task<List<int>> GetLocalIdsAsync(int uid, int? bookId)
         {
             using var context = bookshelfDbContext.CreateDbContext();
-            return await context.BookHistoric.Where(x => x.Uid == uid && x.BookId == bookId)
-              .Include(x => x.BookHistoricItems).OrderByDescending(x => x.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+            return await context.BookHistoric.Where(x => x.Uid == uid && (bookId == null || x.BookId == bookId))
+                .OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
+                .Select(x => x.LocalId!.Value).ToListAsync();
         }
 
-        public async Task<List<BookHistoric>> Get(int uid, int page)
+        public async Task<List<BookHistoric>> GetByLocalIdsAsync(int uid, IReadOnlyCollection<int> localIds)
         {
             using var context = bookshelfDbContext.CreateDbContext();
-            return await context.BookHistoric.Where(x => x.Uid == uid)
-            .Include(x => x.BookHistoricItems)
-            .Select(x => new BookHistoric
-            {
-                BookId = x.BookId,
-                Id = x.BookId,
-                BookHistoricItems = x.BookHistoricItems,
-                CreatedAt = x.CreatedAt,
-                LocalId = x.LocalId,
-                TypeId = x.TypeId,
-                TypeName = x.TypeName,
-                Uid = x.Uid,
-                BookTitle = context.Book.Where(y => y.UserId == uid && y.Id == x.BookId).Single().Title
-            })
-            .OrderByDescending(x => x.CreatedAt)
-            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+            Dictionary<int, BookHistoric> historics = await context.BookHistoric
+                .Where(x => x.Uid == uid && localIds.Contains(x.LocalId!.Value))
+                .Select(x => new BookHistoric
+                {
+                    BookId = x.BookId,
+                    Id = x.Id,
+                    BookHistoricItems = x.BookHistoricItems,
+                    CreatedAt = x.CreatedAt,
+                    LocalId = x.LocalId,
+                    TypeId = x.TypeId,
+                    TypeName = x.TypeName,
+                    Uid = x.Uid,
+                    BookTitle = context.Book.Where(y => y.UserId == uid && y.Id == x.BookId).Select(y => y.Title).FirstOrDefault() ?? x.BookTitle
+                })
+                .ToDictionaryAsync(x => x.LocalId!.Value);
+
+            return [.. localIds.Where(historics.ContainsKey).Select(x => historics[x])];
         }
 
         public async Task<int> ExecuteAddBookHistoricAsync(BookHistoric bookHistoric, int uid)

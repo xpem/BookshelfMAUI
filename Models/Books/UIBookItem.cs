@@ -25,6 +25,6 @@
 
         public string? Cover { get; set; }
 
-        public bool CoverIsVisible => Cover != null;
+        public bool CoverIsVisible => !string.IsNullOrEmpty(Cover);
     }
 }

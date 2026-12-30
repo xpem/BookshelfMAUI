@@ -1,5 +1,6 @@
 using Bookshelf.Utils;
 using CommunityToolkit.Mvvm.Input;
+using Models.Responses;
 using Services.User;
 using System.Windows.Input;
 
@@ -22,63 +23,80 @@ namespace Bookshelf.ViewModels
 
         public string ConfirmPassword { get => confirmPassword; set { if (confirmPassword != value) { SetProperty(ref (confirmPassword), value); } } }
 
-        bool btnCreateUserIsEnabled = true;
-
-        public bool BtnCreateUserIsEnabled { get => btnCreateUserIsEnabled; set { if (btnCreateUserIsEnabled != value) { SetProperty(ref (btnCreateUserIsEnabled), value); } } }
-
-        private bool VerifyFileds()
+        /// <summary>
+        /// returns what has to be corrected, or null when everything is valid
+        /// </summary>
+        private string GetInvalidField()
         {
-            bool validInformation = true;
+            if (string.IsNullOrWhiteSpace(Name))
+                return "Digite seu nome";
 
-            if (string.IsNullOrEmpty(Name))
-                validInformation = false;
+            if (string.IsNullOrWhiteSpace(Email) || !Validations.ValidateEmail(Email.Trim()))
+                return "Digite um email válido";
 
+            if (string.IsNullOrEmpty(Password) || Password.Length < 4)
+                return "A senha deve ter pelo menos 4 caracteres";
 
-            if (string.IsNullOrEmpty(Email))
-                validInformation = false;
-            else if (!Validations.ValidateEmail(Email))
-            {
-                _ = Application.Current.Windows[0].Page.DisplayAlertAsync("Aviso", "Digite um email válido", null, "Ok");
-                return false;
-            }
+            if (Password != ConfirmPassword)
+                return "A confirmação está diferente da senha";
 
-            if (string.IsNullOrEmpty(Password)) validInformation = false;
-            else if (Password.Length < 4) validInformation = false;
-
-            if (string.IsNullOrEmpty(ConfirmPassword)) validInformation = false;
-            else if (!ConfirmPassword.Equals(Password, StringComparison.CurrentCultureIgnoreCase)) validInformation = false;
-
-            if (!validInformation)
-                _ = Application.Current.Windows[0].Page.DisplayAlertAsync("Aviso", "Preencha os campos e confirme a senha corretamente", null, "Ok");
-
-            return validInformation;
+            return null;
         }
 
         [RelayCommand]
         private async Task SignUp()
         {
-            if (!(Connectivity.NetworkAccess == NetworkAccess.Internet))
+            string invalidField = GetInvalidField();
+
+            if (invalidField is not null)
             {
-                _ = await Application.Current.Windows[0].Page.DisplayAlertAsync("Aviso", "Sem conexão com a internet", null, "Ok");
+                await ShowMessageAsync(invalidField);
                 return;
             }
 
-            if (VerifyFileds())
+            if (!IsOn)
             {
-                BtnCreateUserIsEnabled = false;
+                await ShowMessageAsync("Sem conexão com a internet");
+                return;
+            }
 
-                //
-                Models.Responses.ServiceResponse resp = await userBLL.AddUser(name, email, password);
+            IsBusy = true;
+
+            try
+            {
+                ServiceResponse resp = await userBLL.AddUser(Name, Email, Password);
 
                 if (!resp.Success)
-                    await Application.Current.Windows[0].Page.DisplayAlertAsync("Erro", "Não foi possível cadastrar o usuário!", null, "Ok");
-                else
                 {
-                    bool res = await Application.Current.Windows[0].Page.DisplayAlertAsync("Aviso", "Usuário cadastrado!", null, "Ok");
-
-                    if (!res)
-                        await Shell.Current.GoToAsync("..");
+                    await ShowMessageAsync(resp.ErrorCode switch
+                    {
+                        ErrorCodeTypes.ExistingObject => "Já existe uma conta com esse email",
+                        ErrorCodeTypes.InvalidObject => "O servidor recusou os dados. Confira-os e verifique se o email já tem uma conta.",
+                        ErrorCodeTypes.ServerUnavaliable => "Servidor indisponível. Tente novamente mais tarde.",
+                        _ => "Não foi possível cadastrar o usuário!"
+                    });
+                    return;
                 }
+
+                await ShowMessageAsync("Usuário cadastrado!");
+
+                await Shell.Current.GoToAsync("..", new ShellNavigationQueryParameters { { nameof(SignInVM.Email), Email.Trim() } });
+            }
+            catch (Exception ex)
+            {
+                App.WriteCrashLog(nameof(SignUpVM), ex.ToString());
+
+                await ShowMessageAsync(ex switch
+                {
+                    //the server may have created the account before the time ran out
+                    TaskCanceledException => "O servidor demorou para responder. Tente acessar com essa conta antes de cadastrar de novo.",
+                    HttpRequestException => "Não foi possível acessar o servidor. Tente novamente mais tarde.",
+                    _ => "Ocorreu um erro ao cadastrar."
+                });
+            }
+            finally
+            {
+                IsBusy = false;
             }
         }
     }

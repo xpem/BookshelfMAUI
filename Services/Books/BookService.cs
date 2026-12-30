@@ -3,6 +3,7 @@ using Models.Responses;
 using Models.DTOs;
 using Services.Books.Interfaces;
 using Repos.Interfaces;
+using Services.Utils;
 
 namespace Services.Books
 {
@@ -33,6 +34,10 @@ namespace Services.Books
 
             return totals;
         }
+
+        public async Task<bool> HasUnsyncedAsync(int uid, int? id = null) => await bookDAL.HasUnsyncedAsync(uid, id);
+
+        public async Task<int> CountUnsyncedAsync(int uid) => await bookDAL.CountUnsyncedAsync(uid);
 
         public async Task<Book?> GetAsync(int uid, int localId) => await bookDAL.GetBookByLocalIdAsync(uid, localId);
 
@@ -73,10 +78,13 @@ namespace Services.Books
             book.UpdatedAt = DateTime.UtcNow;
             book.UserId = uid;
 
+            if (book.CreatedAt == default)
+                book.CreatedAt = book.UpdatedAt;
+
             if (!book.BookId.HasValue || book.BookId == Guid.Empty)
                 book.BookId = Guid.NewGuid();
 
-            var bookResponse = await bookDAL.GetByTitleOrGoogleIdAsync(uid, book.Title);
+            var bookResponse = await bookDAL.GetByTitleOrGoogleIdAsync(uid, book.Title, book.GoogleId);
 
             if (bookResponse is null)
             {
@@ -102,20 +110,16 @@ namespace Services.Books
                         return new ServiceResponse() { Success = true };
                     }
 
-                    if (response.Success)
+                    if (response.Success && response.Content is not null)
                     {
                         book.Id = Convert.ToInt32(response.Content);
-                        book.SyncStatus = BookSyncStatus.Synced;
-                        await bookDAL.UpdateAsync(book);
+                        await bookDAL.SetExternalIdAndSyncedAsync(book.LocalId, book.Id.Value, book.UpdatedAt);
                     }
                     else
                     {
-                        // Mark as pending for retry
+                        // Saved locally: pending for retry, same as when the request fails
+                        System.Diagnostics.Debug.WriteLine($"[BookService] Create of book {book.LocalId} refused: {response.Content}");
                         await bookDAL.SetSyncStatusAsync(book.LocalId, BookSyncStatus.Pending);
-
-                        if (response.Content is not null)
-                            return new ServiceResponse() { Success = false, Content = response.Content.ToString() };
-                        else return new ServiceResponse() { Success = false };
                     }
                 }
                 else
@@ -128,20 +132,25 @@ namespace Services.Books
             else return new ServiceResponse() { Success = false, Content = "Livro com este título já cadastrado." };
         }
 
-        /// <summary>
-        /// Get books situations by status
-        /// </summary>
-        /// <param name="status"></param>
-        /// <returns></returns>
-        public async Task<List<UIBookItem>> GetByStatusAsync(int uid, int page, int status, string? searchText = null)
+        public async Task<List<int>> GetListIdsAsync(int uid, int status, string? searchText = null)
+        {
+            List<BookTitle> titles = await bookDAL.GetTitlesAsync(uid, status > 0 ? (Status)status : null);
+
+            // Filtered in memory because SQLite does not ignore accents, nor the case of accented letters
+            if (!string.IsNullOrWhiteSpace(searchText))
+            {
+                string search = searchText.Trim().RemoveDiacritics();
+                titles = titles.FindAll(x => x.Title is not null
+                    && x.Title.RemoveDiacritics().Contains(search, StringComparison.OrdinalIgnoreCase));
+            }
+
+            return titles.ConvertAll(x => x.LocalId);
+        }
+
+        public async Task<List<UIBookItem>> GetListItemsAsync(int uid, IReadOnlyCollection<int> localIds)
         {
             List<UIBookItem> listBooksItens = [];
-            List<Book> list;
-
-            if (status > 0)
-                list = await bookDAL.GetByStatusAsync(uid, (Status)status, page, searchText);
-            else
-                list = await bookDAL.GetAsync(uid, page, searchText);
+            List<Book> list = await bookDAL.GetByLocalIdsAsync(uid, localIds);
 
             string SubtitleAndVol;
 
@@ -165,7 +174,7 @@ namespace Services.Books
                     Authors = book.Authors,// + "; Ano: " + book.Year,
                     Pages = book.Pages.ToString(),
                     SubtitleAndVol = SubtitleAndVol,
-                    Cover = book.Cover,
+                    Cover = book.Cover.ToSecureUrl(),
                 };
 
                 if (book.Status is not null && (Status)book.Status == Status.Read)                
@@ -187,7 +196,7 @@ namespace Services.Books
                 book.UserId = uid;
                 book.Inactive = true;
 
-                await bookDAL.ExecuteInactivateBookAsync(localId, book.UserId);
+                await bookDAL.ExecuteInactivateBookAsync(localId, book.UserId, book.UpdatedAt);
 
                 _ = ApiUpdateBook(book, isOn);
             }
@@ -207,7 +216,7 @@ namespace Services.Books
                     book.Comment = comment;
                     book.UserId = uid;
 
-                    await bookDAL.ExecuteUpdateBookStatusAsync(localId, status, score, comment, book.UserId);
+                    await bookDAL.ExecuteUpdateBookStatusAsync(localId, status, score, comment, book.UserId, book.UpdatedAt);
 
                     _ = ApiUpdateBook(book, isOn);
                 }
@@ -237,7 +246,10 @@ namespace Services.Books
                     System.Diagnostics.Debug.WriteLine($"[BookService] Update of book {book.LocalId} not sent: {ex.Message}");
                 }
 
-                await bookDAL.SetSyncStatusAsync(book.LocalId, sent ? BookSyncStatus.Synced : BookSyncStatus.Pending);
+                if (sent)
+                    await bookDAL.SetSyncedAsync(book.LocalId, book.UpdatedAt);
+                else
+                    await bookDAL.SetSyncStatusAsync(book.LocalId, BookSyncStatus.Pending);
             }
             else
             {

@@ -1,5 +1,21 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<svg width="40" height="60" viewBox="0 0 456 456" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:serif="http://www.serif.com/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
-<path d="M96 0C43 0 0 43 0 96V416c0 53 43 96 96 96H384h32c17.7 0 32-14.3 32-32s-14.3-32-32-32V384c17.7 0 32-14.3 32-32V32c0-17.7-14.3-32-32-32H384 96zm0 384H352v64H96c-17.7 0-32-14.3-32-32s14.3-32 32-32zm32-240c0-8.8 7.2-16 16-16H336c8.8 0 16 7.2 16 16s-7.2 16-16 16H144c-8.8 0-16-7.2-16-16zm16 48H336c8.8 0 16 7.2 16 16s-7.2 16-16 16H144c-8.8 0-16-7.2-16-16s7.2-16 16-16z" style="fill:#F3E9DA;fill-rule:nonzero;stroke-width:0.838376" />
+<!-- Estante com quatro livros. Todo o desenho cabe no círculo de raio 228, para não ser cortado pela máscara do Android. -->
+<svg width="456" height="456" viewBox="0 0 456 456" version="1.1" xmlns="http://www.w3.org/2000/svg">
+    <!-- Livro creme -->
+    <rect x="88" y="136" width="56" height="212" rx="7" fill="#F3E9DA" />
+    <rect x="88" y="168" width="56" height="14" fill="#221A15" />
+    <rect x="88" y="302" width="56" height="14" fill="#221A15" />
+    <!-- Livro âmbar -->
+    <rect x="152" y="88" width="64" height="260" rx="7" fill="#E8B04A" />
+    <rect x="170" y="124" width="28" height="84" rx="5" fill="#221A15" />
+    <!-- Livro verde -->
+    <rect x="224" y="156" width="48" height="192" rx="7" fill="#9DB574" />
+    <rect x="224" y="300" width="48" height="14" fill="#221A15" />
+    <!-- Livro terracota, encostado nos outros -->
+    <g transform="translate(323 348) rotate(-14)">
+        <rect x="0" y="-186" width="48" height="186" rx="7" fill="#E58A72" />
+        <rect x="0" y="-154" width="48" height="14" fill="#221A15" />
+    </g>
+    <!-- Prateleira -->
+    <rect x="68" y="354" width="320" height="22" rx="11" fill="#D08C4A" />
 </svg>

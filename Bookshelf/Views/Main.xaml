@@ -175,39 +175,34 @@
                                     Color="{StaticResource OnPrimary}" />
                             </Button.ImageSource>
                         </Button>
-                        <Grid
-                            Margin="0,5,0,0"
-                            HorizontalOptions="Fill"
-                            VerticalOptions="End">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="*" />
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="30" />
-                                <ColumnDefinition Width="30" />
-                            </Grid.ColumnDefinitions>
+                        <HorizontalStackLayout
+                            Padding="10"
+                            HorizontalOptions="End"
+                            SemanticProperties.Description="{Binding SyncText}"
+                            SemanticProperties.Hint="Ver detalhes da sincronização"
+                            Spacing="10">
+                            <HorizontalStackLayout.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding ShowSyncCommand}" />
+                            </HorizontalStackLayout.GestureRecognizers>
                             <Label
-                                Grid.Row="0"
-                                Grid.Column="1"
-                                Margin="0,0,0,10"
+                                FontFamily="EBGaramondRegular"
+                                FontSize="15"
+                                Text="{Binding SyncText}"
+                                TextColor="{StaticResource TextSecondary}"
+                                VerticalOptions="Center" />
+                            <Label
                                 FontFamily="FontAwesome"
-                                FontSize="12"
-                                SemanticProperties.Description="Status da conexão"
+                                FontSize="14"
                                 Text="{x:Static Icons:IconFont.Wifi}"
                                 TextColor="{Binding IsConnected}"
-                                VerticalOptions="End" />
+                                VerticalOptions="Center" />
                             <Label
-                                Grid.Row="0"
-                                Grid.Column="2"
-                                Margin="0,0,0,10"
                                 FontFamily="FontAwesome"
-                                FontSize="12"
-                                SemanticProperties.Description="Status da sincronização"
+                                FontSize="14"
                                 Text="{x:Static Icons:IconFont.Sync}"
                                 TextColor="{Binding IsSync}"
-                                VerticalOptions="End" />
-                        </Grid>
+                                VerticalOptions="Center" />
+                        </HorizontalStackLayout>
                     </StackLayout>
                 </Border>
             </StackLayout>

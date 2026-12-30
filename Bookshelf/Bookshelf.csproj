@@ -31,11 +31,15 @@
 		<DefaultLanguage>pt-br</DefaultLanguage>
 		<AssemblyVersion>0.2.0</AssemblyVersion>
 		<FileVersion>0.2.0</FileVersion>
+
+		<!-- Escala do desenho do ícone: menor no Android, que recorta as bordas do ícone adaptativo -->
+		<AppIconScale>0.85</AppIconScale>
+		<AppIconScale Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">0.60</AppIconScale>
 	</PropertyGroup>
 
 	<ItemGroup>
 		<!-- App Icon -->
-		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#221A15" ForegroundScale="0.60">
+		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#221A15" ForegroundScale="$(AppIconScale)">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</MauiIcon>
 
@@ -64,7 +68,6 @@
 		<None Remove="Resources\Fonts\Playfair\PlayfairDisplay-Italic.ttf" />
 		<None Remove="Resources\Fonts\Playfair\PlayfairDisplay-Medium.ttf" />
 		<None Remove="Resources\Fonts\Playfair\PlayfairDisplay-Regular.ttf" />
-		<None Remove="Resources\Images\cover.jpg" />
 		<None Remove="Resources\Splash\booksolid2.svg" />
 		<None Remove="Resources\Splash\splash.svg" />
 	</ItemGroup>

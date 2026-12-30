@@ -1,6 +1,7 @@
 using ApiRepo;
 using Models.Books.GoogleApi;
 using Models.Books.OpenLibrary;
+using Services.Utils;
 using System.Text.Json;
 
 namespace Services.Books
@@ -24,21 +25,28 @@ namespace Services.Books
         /// <param name="search">Title to search for.</param>
         /// <param name="page">1-based page number.</param>
         /// <returns>Tuple of (list of books for UI, total number of results).</returns>
-        public static async Task<(List<UIGoogleBook>, int)> GetBooks(string search, int page)
+        public static async Task<(List<UIGoogleBook>, int)> GetBooks(string search, int page, CancellationToken cancellationToken = default)
         {
-            try
-            {
-                Models.Responses.ApiResp apiResponse = await OpenLibraryApiRepo.GetBooksByTitleAsync(search, page);
+            Models.Responses.ApiResp apiResponse = await OpenLibraryApiRepo.GetBooksByTitleAsync(BuildQuery(search), page, cancellationToken: cancellationToken);
 
-                if (apiResponse.Success && apiResponse.Content is not null)
-                    return BuildListBooksResult(apiResponse.Content);
+            if (apiResponse.Success && apiResponse.Content is not null)
+                return BuildListBooksResult(apiResponse.Content);
 
-                throw new Exception($"Open Library API error. Content: {apiResponse.Content}");
-            }
-            catch { throw; }
+            throw new HttpRequestException($"Open Library API error (status {apiResponse.StatusCode}). Content: {apiResponse.Content}");
         }
 
-        private static (List<UIGoogleBook>, int) BuildListBooksResult(string json)
+        /// <summary>
+        /// In upper case, words as "or" and "not" would be search operators.
+        /// The API refuses less than 3 characters, unless the field is given.
+        /// </summary>
+        public static string BuildQuery(string search)
+        {
+            string query = search.Trim().RemoveDiacritics().ToLowerInvariant();
+
+            return query.Length < 3 ? $"title:{query}" : query;
+        }
+
+        public static (List<UIGoogleBook>, int) BuildListBooksResult(string json)
         {
             OpenLibrarySearchResult? result = JsonSerializer.Deserialize<OpenLibrarySearchResult>(json, _jsonOptions)
                 ?? throw new Exception("Failed to deserialize Open Library response.");
@@ -63,15 +71,13 @@ namespace Services.Books
             OpenLibraryEditionDoc? edition = doc.Editions?.Docs?.FirstOrDefault();
 
             string title = edition?.Title ?? doc.Title ?? string.Empty;
-            string subtitle = edition?.Subtitle ?? doc.Subtitle ?? string.Empty;
+
+            // The subtitle of the work may be in another language than the title of the edition
+            string subtitle = (edition?.Title is null ? doc.Subtitle : edition.Subtitle) ?? string.Empty;
 
             int? coverId = edition?.CoverId ?? doc.CoverId;
             string thumbnail = coverId.HasValue
                 ? string.Format(CoverBaseUrl, coverId.Value)
-                : string.Empty;
-
-            string publisher = doc.Publisher is { Count: > 0 }
-                ? doc.Publisher[0]
                 : string.Empty;
 
             return new UIGoogleBook
@@ -83,7 +89,7 @@ namespace Services.Books
                 PublishedDate = doc.FirstPublishYear?.ToString() ?? string.Empty,
                 PageCount = doc.NumberOfPagesMedian ?? 0,
                 Thumbnail = thumbnail,
-                Publisher = publisher,
+                Publisher = string.Empty,
                 Description = string.Empty,
                 Categories = string.Empty
             };

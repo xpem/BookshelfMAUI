@@ -273,7 +273,7 @@ namespace ServiceTests.Books.Sync
             await bookSyncBLL.PushPendingAsync(1);
 
             mockBookRepo.Verify(x => x.SetSyncStatusAsync(It.IsAny<int>(), BookSyncStatus.Pushing), Times.Exactly(2));
-            mockBookRepo.Verify(x => x.SetExternalIdAndSyncedAsync(It.IsAny<int>(), It.IsAny<int>()), Times.Exactly(2));
+            mockBookRepo.Verify(x => x.SetExternalIdAndSyncedAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<DateTime>()), Times.Exactly(2));
             mockBookApiBLL.Verify(x => x.CreateAsync(It.IsAny<Book>()), Times.Exactly(2));
         }
     }

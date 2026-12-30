@@ -1,7 +1,7 @@
 using ApiRepo.Interfaces;
-using Models.DTOs;
+using Models;
 using Models.Responses;
-using Repos;
+using Repos.Interfaces;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -9,9 +9,14 @@ using System.Text.Json.Nodes;
 
 namespace ApiRepo
 {
-    public class HttpClientFunctions(BookshelfDbContext bookshelfDbContext) : HttpClient, IHttpClientFunctions
+    public class HttpClientFunctions(ITokenRepo tokenRepo) : HttpClient, IHttpClientFunctions
     {
         private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(20);
+
+        /// <summary>
+        /// Shared by all the instances: the refresh token may be valid for only one use.
+        /// </summary>
+        private static readonly SemaphoreSlim RefreshLock = new(1, 1);
 
         public async Task<bool> CheckServer()
         {
@@ -75,6 +80,7 @@ namespace ApiRepo
                 {
                     Success = httpResponse.IsSuccessStatusCode,
                     ErrorCode = httpResponse.StatusCode == HttpStatusCode.Unauthorized ? ErrorCodeTypes.Unauthorized : ErrorCodeTypes.Unknown,
+                    StatusCode = (int)httpResponse.StatusCode,
                     TryRefreshToken = httpResponse.StatusCode == HttpStatusCode.Unauthorized,
                     Content = await httpResponse.Content.ReadAsStringAsync()
                 };
@@ -91,58 +97,89 @@ namespace ApiRepo
         Task<ApiResp> IHttpClientFunctions.Request(RequestsTypes requestsType, string url, string? userToken, string? jsonContent)
             => Request(requestsType, url, userToken, jsonContent);
 
+        /// <summary>
+        /// Sends the request. Replaced in the tests.
+        /// </summary>
+        protected virtual Task<ApiResp> ExecuteRequestAsync(RequestsTypes requestsType, string url, string? userToken, string? jsonContent)
+            => Request(requestsType, url, userToken, jsonContent);
+
         public async Task<ApiResp> AuthRequestAsync(RequestsTypes requestsType, string url, string? jsonContent = null)
         {
-            UserDTO? user = bookshelfDbContext.User.FirstOrDefault();
-            string? userToken = user?.Token;
+            string? userToken = (await tokenRepo.GetAsync())?.Token;
 
-            if (userToken is null) throw new ArgumentNullException(nameof(userToken));
+            // The system may lose the encrypted values: the user has to sign in again, as in an expired session
+            if (userToken is null)
+                return new ApiResp { Success = false, Content = "", StatusCode = 401, ErrorCode = ErrorCodeTypes.Unauthorized, TryRefreshToken = true };
 
-            ApiResp resp = await Request(requestsType, url, userToken, jsonContent);
+            ApiResp resp = await ExecuteRequestAsync(requestsType, url, userToken, jsonContent);
 
-            if (!resp.TryRefreshToken)
-                return resp;
+            if (resp.TryRefreshToken)
+            {
+                string? newToken = await RefreshTokenAsync(userToken);
 
-            (bool refreshTokenSuccess, string? newToken) = await RefreshToken();
+                // Refused by the server: the user has to sign in again
+                if (newToken is null)
+                    return resp;
 
-            if (!refreshTokenSuccess || string.IsNullOrWhiteSpace(newToken))
-                return resp;
+                resp = await ExecuteRequestAsync(requestsType, url, newToken, jsonContent);
+            }
 
-            return await Request(requestsType, url, newToken, jsonContent);
+            if (resp.ErrorCode == ErrorCodeTypes.ServerUnavaliable)
+                throw new HttpRequestException("Server unavailable.");
+
+            return resp;
         }
 
-        private async Task<(bool success, string? newToken)> RefreshToken()
+        /// <summary>
+        /// Returns the new token, or null when the server refuses the refresh token.
+        /// A temporary failure throws, so it is not mistaken for an expired session.
+        /// </summary>
+        private async Task<string?> RefreshTokenAsync(string expiredToken)
         {
-            UserDTO? user = bookshelfDbContext.User.FirstOrDefault();
+            await RefreshLock.WaitAsync();
 
-            if (user is null || string.IsNullOrWhiteSpace(user.RefreshToken))
-                return (false, null);
+            try
+            {
+                AuthTokens? tokens = await tokenRepo.GetAsync();
 
-            string json = JsonSerializer.Serialize(new { refreshToken = user.RefreshToken });
+                // Another request has already refreshed it while this one waited
+                if (!string.IsNullOrWhiteSpace(tokens?.Token) && tokens.Token != expiredToken)
+                    return tokens.Token;
 
-            ApiResp resp = await Request(RequestsTypes.Post, ApiKeys.ApiAddress + "/user/session/refresh", jsonContent: json);
+                if (tokens is null || string.IsNullOrWhiteSpace(tokens.RefreshToken))
+                    return null;
 
-            if (!resp.Success || string.IsNullOrWhiteSpace(resp.Content))
-                return (false, null);
+                string json = JsonSerializer.Serialize(new { refreshToken = tokens.RefreshToken });
 
-            JsonNode? jResp = JsonNode.Parse(resp.Content);
-            string? newToken = jResp?["token"]?.GetValue<string>();
+                ApiResp resp = await ExecuteRequestAsync(RequestsTypes.Post, ApiKeys.ApiAddress + "/user/session/refresh", null, json);
 
-            if (string.IsNullOrWhiteSpace(newToken))
-                return (false, null);
+                if (!resp.Success)
+                {
+                    if (resp.StatusCode is >= 400 and < 500 and not (404 or 408 or 429))
+                        return null;
 
-            string? newRefreshToken = jResp?["refreshToken"]?.GetValue<string>();
+                    throw new HttpRequestException($"The token could not be refreshed now (status {resp.StatusCode}).");
+                }
 
-            user.Token = newToken;
-            user.RefreshToken = newRefreshToken;
+                JsonNode? jResp = string.IsNullOrWhiteSpace(resp.Content) ? null : JsonNode.Parse(resp.Content);
+                string? newToken = jResp?["token"]?.GetValue<string>();
 
-            // This context outlives the request: drop the instance tracked by a previous refresh,
-            // otherwise a second refresh fails with a duplicate key tracking error.
-            bookshelfDbContext.ChangeTracker.Clear();
-            bookshelfDbContext.Update(user);
-            await bookshelfDbContext.SaveChangesAsync();
+                if (string.IsNullOrWhiteSpace(newToken))
+                    throw new HttpRequestException("The refresh answer has no token.");
 
-            return (true, newToken);
+                // Without a new refresh token, the current one is still valid
+                string? newRefreshToken = jResp?["refreshToken"]?.GetValue<string>();
+                if (string.IsNullOrWhiteSpace(newRefreshToken))
+                    newRefreshToken = tokens.RefreshToken;
+
+                await tokenRepo.SaveAsync(tokens with { Token = newToken, RefreshToken = newRefreshToken });
+
+                return newToken;
+            }
+            finally
+            {
+                RefreshLock.Release();
+            }
         }
     }
 }

@@ -35,6 +35,7 @@
                         MaxLength="150"
                         Text="{Binding Name}" />
                     <components:BorderedEntry
+                        Keyboard="Email"
                         LabelText="Email"
                         MaxLength="250"
                         Text="{Binding Email}" />
@@ -53,7 +54,6 @@
                         Margin="0,10,0,20"
                         Command="{Binding SignUpCommand}"
                         ContentLayout="Left, 10"
-                        IsEnabled="{Binding BtnCreateUserIsEnabled}"
                         SemanticProperties.Description="Criar usuário"
                         Style="{StaticResource BtnPrimary}"
                         Text="Cadastrar">

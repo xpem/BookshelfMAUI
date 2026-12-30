@@ -13,9 +13,14 @@
     FlyoutHeaderBehavior="CollapseOnScroll">
 
 
-    <ShellItem FlyoutItemIsVisible="False" Route="Main">
-        <ShellContent ContentTemplate="{DataTemplate local:Main}" />
-    </ShellItem>
+    <FlyoutItem
+        Title="Home"
+        Icon="{x:Static Icons:IconFont.House}"
+        Route="Main">
+        <Tab>
+            <ShellContent ContentTemplate="{DataTemplate local:Main}" />
+        </Tab>
+    </FlyoutItem>
 
     <ShellItem FlyoutItemIsVisible="False" Route="SignIn">
         <ShellContent ContentTemplate="{DataTemplate local:SignIn}" />
@@ -24,12 +29,6 @@
     <ShellItem FlyoutItemIsVisible="False" Route="FirstSyncProcess">
         <ShellContent ContentTemplate="{DataTemplate local:FirstSyncProcess}" />
     </ShellItem>
-
-    <FlyoutItem Title="Home" Icon="{x:Static Icons:IconFont.House}">
-        <Tab>
-            <ShellContent ContentTemplate="{DataTemplate local:Main}" />
-        </Tab>
-    </FlyoutItem>
 
     <FlyoutItem Title="Todos os Livros" Icon="{x:Static Icons:IconFont.Swatchbook}">
         <Tab>
@@ -86,7 +85,7 @@
                     ContentLayout="Left,10"
                     FontSize="15"
                     Style="{StaticResource BtnPrimary}"
-                    Text="Sair"
+                    Text="{Binding SignOutText}"
                     TextColor="{StaticResource TextPrimary}">
                     <Button.ImageSource>
                         <FontImageSource

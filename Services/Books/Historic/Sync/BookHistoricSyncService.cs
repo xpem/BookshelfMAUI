@@ -12,13 +12,15 @@ namespace Services.Books.Historic.Sync
 
         public async Task<DateTime> GetLastCreatedAtAsync() => await syncCursorRepo.GetAsync(SyncCursorKeys.BookHistoric);
 
-        public async Task ApiToLocalSync(int uid, DateTime lastUpdate)
+        public async Task ApiToLocalSync(int uid, DateTime lastUpdate, CancellationToken cancellationToken = default)
         {
             int page = 1;
             DateTime maxServerTs = lastUpdate;
 
             while (true)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+
                 Models.Responses.ServiceResponse respGetBookHistoricListByCreatedAt = await bookHistoricApiBLL.GetByLastCreatedAtAsync(lastUpdate, page);
 
                 if (respGetBookHistoricListByCreatedAt.Success && respGetBookHistoricListByCreatedAt.Content is not null)
@@ -29,6 +31,8 @@ namespace Services.Books.Historic.Sync
                     {
                         foreach (BookHistoric bookHistoric in bookHistoricsList)
                         {
+                            cancellationToken.ThrowIfCancellationRequested();
+
                             await bookHistoricRepo.ExecuteAddBookHistoricAsync(bookHistoric, uid);
 
                             if (bookHistoric.CreatedAt > maxServerTs)
