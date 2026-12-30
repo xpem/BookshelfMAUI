@@ -1,6 +1,7 @@
 using ApiRepo.Interfaces;
 using Models.Responses;
 using Repos.Interfaces;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Services.User
@@ -9,108 +10,99 @@ namespace Services.User
     {
         public async Task<ServiceResponse> AddUser(string name, string email, string password)
         {
-            email = email.ToLower();
-            ApiResp? resp = await UserApiRepo.AddUserAsync(name, email, password);
+            ApiResp resp = await UserApiRepo.AddUserAsync(name.Trim(), NormalizeEmail(email), password);
 
-            if (resp is not null && resp.Success && resp.Content is not null)
-            {
-                JsonNode? jResp = JsonNode.Parse(resp.Content);
-                if (jResp is not null)
-                {
-                    Models.DTOs.UserDTO user = new()
-                    {
-                        Id = jResp["id"]?.GetValue<int>() ?? 0,
-                        Name = jResp["name"]?.GetValue<string>(),
-                        Email = jResp["email"]?.GetValue<string>()
-                    };
+            if (!resp.Success)
+                return new ServiceResponse() { Success = false, ErrorCode = resp.ErrorCode };
 
-                    if (user.Id is not 0)
-                        return new ServiceResponse() { Success = resp.Success };
-                }
-            }
-
-            return new ServiceResponse() { Success = false, Content = null };
+            return ParseObject(resp.Content)?["id"]?.GetValue<int>() is > 0
+                ? new ServiceResponse() { Success = true }
+                : new ServiceResponse() { Success = false, ErrorCode = ErrorCodeTypes.Unknown };
         }
 
-        public async Task<string?> RecoverPassword(string email)
+        public async Task<ServiceResponse> RecoverPassword(string email)
         {
-            email = email.ToLower();
-            ApiResp? resp = await UserApiRepo.RecoverPasswordAsync(email);
+            ApiResp resp = await UserApiRepo.RecoverPasswordAsync(NormalizeEmail(email));
 
-            if (resp is not null && resp.Content is not null)
-            {
-                JsonNode? jResp = JsonNode.Parse(resp.Content);
-                if (jResp is not null)
-                    return jResp["Mensagem"]?.GetValue<string>();
-            }
+            return resp.Success
+                ? new ServiceResponse() { Success = true }
+                : new ServiceResponse() { Success = false, ErrorCode = resp.ErrorCode };
+        }
 
-            return null;
+        /// <summary>
+        /// Phone keyboards usually add a space after a suggested email.
+        /// </summary>
+        private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
+
+        /// <summary>
+        /// Null when the content is not a json object, as in an error page.
+        /// </summary>
+        private static JsonObject? ParseObject(string? content)
+        {
+            if (string.IsNullOrWhiteSpace(content))
+                return null;
+
+            try { return JsonNode.Parse(content) as JsonObject; }
+            catch (JsonException) { return null; }
         }
 
         public Task<Models.DTOs.UserDTO?> GetAsync() => userRepo.GetUserLocalAsync();
 
-        public async Task<ServiceResponse> SignIn(string email, string password)
+        public async Task<ServiceResponse> SignIn(string email, string password, Func<int, Task<bool>>? confirmAccountSwitch = null)
         {
-            try
-            {
-                email = email.ToLower();
+            ApiResp tokenResp = await UserApiRepo.GetTokenAsync(NormalizeEmail(email), password);
 
-                ApiResp tokenResp = await UserApiRepo.GetTokenAsync(email, password);
+            if (!tokenResp.Success)
+                return new ServiceResponse() { Success = false, ErrorCode = tokenResp.ErrorCode };
 
-                if (tokenResp.Success && tokenResp.Content is not null)
-                {
-                    JsonNode? tokenJson = JsonNode.Parse(tokenResp.Content);
-                    string? userToken = tokenJson?["token"]?.GetValue<string>();
-                    string? refreshToken = tokenJson?["refreshToken"]?.GetValue<string>();
+            JsonObject? tokenJson = ParseObject(tokenResp.Content);
+            string? userToken = tokenJson?["token"]?.GetValue<string>();
 
-                    if (userToken is not null)
-                    {
-                        ApiResp resp = await UserApiRepo.GetUserAsync(userToken);
-
-                        if (resp.Success && resp.Content != null)
-                        {
-                            JsonNode? userResponse = JsonNode.Parse(resp.Content);
-                            Models.DTOs.UserDTO? user;
-
-                            if (userResponse is not null)
-                            {
-                                user = new()
-                                {
-                                    Id = userResponse["id"]?.GetValue<int>() ?? 0,
-                                    Name = userResponse["name"]?.GetValue<string>(),
-                                    Email = userResponse["email"]?.GetValue<string>(),
-                                    Token = userToken,
-                                    RefreshToken = refreshToken
-                                };
-
-                                Models.DTOs.UserDTO? actualUser = await userRepo.GetUserLocalAsync();
-
-                                if (actualUser != null)
-                                {
-                                    if (actualUser.Id == user.Id)
-                                        await userRepo.UpdateAsync(user);
-                                    else
-                                    {
-                                        await BuildDbService.CleanLocalDatabase();
-                                        await userRepo.CreateAsync(user);
-                                    }
-                                }
-                                else
-                                    await userRepo.CreateAsync(user);
-
-                                return new ServiceResponse() { Success = true, Content = user.Id };
-                            }
-                        }
-                    }
-                }
-                else if (!tokenResp.Success && tokenResp.ErrorCode == ErrorCodeTypes.InvalidUserPasswordLogin)
-                    return new ServiceResponse() { Success = false, ErrorCode = ErrorCodeTypes.InvalidUserPasswordLogin };
-                else
-                    return new ServiceResponse() { Success = false, ErrorCode = ErrorCodeTypes.ServerUnavaliable };
-
+            if (userToken is null)
                 return new ServiceResponse() { Success = false, ErrorCode = ErrorCodeTypes.Unknown };
+
+            ApiResp resp = await UserApiRepo.GetUserAsync(userToken);
+
+            if (!resp.Success)
+            {
+                bool unavailable = resp.ErrorCode == ErrorCodeTypes.ServerUnavaliable || resp.StatusCode >= 500;
+                return new ServiceResponse() { Success = false, ErrorCode = unavailable ? ErrorCodeTypes.ServerUnavaliable : ErrorCodeTypes.Unknown };
             }
-            catch (Exception ex) { throw; }
+
+            JsonObject? userResponse = ParseObject(resp.Content);
+            int id = userResponse?["id"]?.GetValue<int>() ?? 0;
+
+            // Without an id, the local data would belong to nobody
+            if (userResponse is null || id == 0)
+                return new ServiceResponse() { Success = false, ErrorCode = ErrorCodeTypes.Unknown };
+
+            Models.DTOs.UserDTO user = new()
+            {
+                Id = id,
+                Name = userResponse["name"]?.GetValue<string>(),
+                Email = userResponse["email"]?.GetValue<string>(),
+                Token = userToken,
+                RefreshToken = tokenJson?["refreshToken"]?.GetValue<string>()
+            };
+
+            Models.DTOs.UserDTO? actualUser = await userRepo.GetUserLocalAsync();
+
+            if (actualUser is not null && actualUser.Id == user.Id)
+                await userRepo.UpdateAsync(user);
+            else
+            {
+                if (actualUser is not null)
+                {
+                    if (confirmAccountSwitch is not null && !await confirmAccountSwitch(actualUser.Id))
+                        return new ServiceResponse() { Success = false, ErrorCode = ErrorCodeTypes.Canceled };
+
+                    await BuildDbService.CleanLocalDatabase();
+                }
+
+                await userRepo.CreateAsync(user);
+            }
+
+            return new ServiceResponse() { Success = true, Content = user.Id };
         }
 
         public void UpdateLocalUserLastUpdate(int uid)

@@ -68,6 +68,13 @@ namespace Services.Books
             return new ServiceResponse() { Success = false, Content = null };
         }
 
+        public async Task<ServiceResponse> InactivateAsync(int id)
+        {
+            ApiResp? resp = await bookApiRepo.InactivateAsync(id);
+
+            return new ServiceResponse() { Success = resp?.Success ?? false, Content = resp?.Content };
+        }
+
         public async Task<ServiceResponse> GetByLastUpdateAsync(DateTime lastUpdate, int page)
         {
             ApiResp resp = await bookApiRepo.GetByLastUpdateAsync(lastUpdate, page);

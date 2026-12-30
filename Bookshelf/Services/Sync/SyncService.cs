@@ -1,93 +1,159 @@
 using Models;
 using Models.DTOs;
-using Services.Books.Historic.Sync;
-using Services.Books.Sync;
+using Services.Sync;
 using Services.User;
 
 namespace Bookshelf.Services.Sync
 {
-    public class SyncService(IUserService userBLL, IBookSyncService booksSyncBLL, IBookHistoricSyncService BookHistoricSyncService) : ISyncService
+    public class SyncService(IUserService userService, SyncCycle syncCycle) : ISyncService
     {
-        public static SyncStatus Synchronizing { get; set; }
-
-        public Timer Timer { get; set; }
+        public static SyncStatus Synchronizing { get; private set; } = SyncStatus.Sleeping;
 
         //30 secs
-        readonly int Interval = 30000;
+        private const int Interval = 30000;
 
-        public bool ThreadIsRunning { get; set; } = false;
+        private readonly object gate = new();
 
-        public void StartThread()
+        private bool started;
+
+        private Timer timer;
+
+        private Task<SyncStatus> runningCycle;
+
+        private CancellationTokenSource cycleCancellation;
+
+        private string lastError;
+
+        public Exception LastError { get; private set; }
+
+        public void StartThread(bool immediately = true)
         {
-            if (!ThreadIsRunning)
+            lock (gate)
             {
-                Synchronizing = SyncStatus.Sleeping;
+                if (started)
+                    return;
 
-                Thread thread = new(SetTimer) { IsBackground = true };
-                thread.Start();
+                started = true;
+                timer = new Timer(OnTimer, null, immediately ? 0 : Interval, Timeout.Infinite);
+                Connectivity.ConnectivityChanged += OnConnectivityChanged;
             }
         }
 
-        private void SetTimer()
+        public async Task StopAsync()
         {
-            if (!ThreadIsRunning)
-            {
-                ThreadIsRunning = true;
-                SyncLocalDb(null);
+            Task<SyncStatus> cycle;
 
-                Timer = new Timer(SyncLocalDb, null, Interval, Timeout.Infinite);
+            lock (gate)
+            {
+                if (started)
+                {
+                    started = false;
+                    timer.Dispose();
+                    timer = null;
+                    Connectivity.ConnectivityChanged -= OnConnectivityChanged;
+                }
+
+                cycle = runningCycle;
+
+                if (cycle is { IsCompleted: false })
+                    cycleCancellation.Cancel();
+            }
+
+            if (cycle is not null)
+                await cycle;
+
+            Synchronizing = SyncStatus.Sleeping;
+            lastError = null;
+            LastError = null;
+        }
+
+        public Task<SyncStatus> ExecSyncAsync() => RunCycleAsync(full: false, progress: null);
+
+        public async Task<SyncStatus> FirstSyncAsync(IProgress<double> progress)
+        {
+            await StopAsync();
+            return await RunCycleAsync(full: true, progress);
+        }
+
+        private void OnTimer(object state)
+        {
+            lock (gate)
+            {
+                if (started)
+                    _ = RunCycleAsync(full: false, progress: null);
             }
         }
 
-        public async void SyncLocalDb(object state) => await ExecSyncAsync();
-
-        public async Task ExecSyncAsync()
+        private void OnConnectivityChanged(object sender, ConnectivityChangedEventArgs e)
         {
+            if (e.NetworkAccess != NetworkAccess.Internet)
+                return;
+
+            lock (gate)
+                timer?.Change(0, Timeout.Infinite);
+        }
+
+        /// <summary>
+        /// Only one cycle at a time: while it runs, everyone waits for the same one.
+        /// </summary>
+        private Task<SyncStatus> RunCycleAsync(bool full, IProgress<double> progress)
+        {
+            lock (gate)
+            {
+                if (runningCycle is { IsCompleted: false })
+                    return runningCycle;
+
+                cycleCancellation?.Dispose();
+                cycleCancellation = new CancellationTokenSource();
+                CancellationToken token = cycleCancellation.Token;
+
+                return runningCycle = Task.Run(() => ExecuteCycleAsync(full, progress, token));
+            }
+        }
+
+        private async Task<SyncStatus> ExecuteCycleAsync(bool full, IProgress<double> progress, CancellationToken token)
+        {
+            SyncResult result;
+
             try
             {
-                UserDTO user = userBLL.GetAsync().Result;
+                UserDTO user = await userService.GetAsync();
 
-                if (user != null && Synchronizing != SyncStatus.Processing)
+                if (user is null)
+                    result = new SyncResult(full ? SyncStatus.Unauthorized : SyncStatus.Sleeping);
+                else if (Connectivity.NetworkAccess != NetworkAccess.Internet)
+                    result = new SyncResult(full ? SyncStatus.ServerOff : SyncStatus.Sleeping);
+                else
                 {
                     Synchronizing = SyncStatus.Processing;
-
-                    if (Connectivity.NetworkAccess == NetworkAccess.Internet)
-                    {
-                        // Pull: server ? local (uses server-anchored cursor)
-                        await booksSyncBLL.ApiToLocalSync(user.Id, user.LastUpdate);
-
-                        // Push: local ? server (pending books)
-                        await booksSyncBLL.PushPendingAsync(user.Id);
-
-                        await BookHistoricSyncService.ApiToLocalSync(user.Id, user.LastUpdate);
-
-                        userBLL.UpdateLocalUserLastUpdate(user.Id);
-                    }
-                    
-                    Synchronizing = SyncStatus.Sleeping;
+                    result = await syncCycle.RunAsync(user.Id, full, progress, token);
                 }
             }
-            catch (HttpRequestException ex)
+            catch (Exception ex)
             {
-                if (ex.InnerException != null && ex.InnerException.Message.Contains("No connection could be made because the target machine actively refused it."))
-                    Synchronizing = SyncStatus.ServerOff;
-                else throw ex;
+                result = new SyncResult(SyncStatus.Failed, ex);
             }
-            catch (UnauthorizedAccessException ex)
-            {
-                Synchronizing = SyncStatus.Unauthorized;
-            }
-            catch
-            {
-                throw;
-            }
-            finally
-            {
-                Timer?.Change(Interval, Timeout.Infinite);
 
-                if (Synchronizing != SyncStatus.Unauthorized)
-                    Synchronizing = SyncStatus.Sleeping;
-            }
+            LastError = result.Error;
+            Synchronizing = result.Status;
+            LogError(result.Error);
+
+            // The next cycle is only scheduled when this one ends
+            lock (gate)
+                timer?.Change(Interval, Timeout.Infinite);
+
+            return result.Status;
+        }
+
+        /// <summary>
+        /// Logs an error once, not every 30 seconds while it repeats.
+        /// </summary>
+        private void LogError(Exception ex)
+        {
+            if (ex is not null && ex.Message != lastError)
+                App.WriteCrashLog("Sync", ex.ToString());
+
+            lastError = ex?.Message;
         }
     }
 }

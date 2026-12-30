@@ -15,6 +15,12 @@ namespace Services.Utils
             return txt;
         }
 
+        /// <summary>
+        /// The covers saved when the search used Google Books have http addresses, which the app no longer loads.
+        /// </summary>
+        public static string? ToSecureUrl(this string? url)
+            => url is not null && url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ? "https://" + url[7..] : url;
+
         public static string RemoveDiacritics(this string text)
         {
             var normalizedString = text.Normalize(NormalizationForm.FormD);

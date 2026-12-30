@@ -20,12 +20,13 @@
                 FontFamily="FontAwesome"
                 FontSize="20"
                 Text="{x:Static Icons:IconFont.Plus}"
-                TextColor="{StaticResource White}"
+                TextColor="{StaticResource TextPrimary}"
                 VerticalOptions="Center" />
             <Label
+                FontFamily="PlayfairDisplayMedium"
                 FontSize="17"
                 Text="Cadastrar Livro"
-                TextColor="{StaticResource White}"
+                TextColor="{StaticResource TextPrimary}"
                 VerticalOptions="Center" />
         </HorizontalStackLayout>
     </Shell.TitleView>
@@ -120,21 +121,21 @@
                     </StackLayout>
                     <BoxView
                         Margin="0,10,0,10"
-                        BackgroundColor="{StaticResource White}"
+                        BackgroundColor="{StaticResource Outline}"
                         HeightRequest="1" />
                     <VerticalStackLayout HorizontalOptions="Center">
                         <Label
-                            FontFamily="EBGaramondSemiBold"
+                            FontFamily="PlayfairDisplayMedium"
                             FontSize="20"
                             Text="Situação"
-                            TextColor="{StaticResource White}"
+                            TextColor="{StaticResource TextPrimary}"
                             VerticalOptions="Fill" />
                         <Border
                             Margin="0,5,0,5"
                             Padding="0"
-                            BackgroundColor="#101923"
+                            BackgroundColor="{StaticResource Surface}"
                             HorizontalOptions="Center"
-                            Stroke="{StaticResource ActiveColor}"
+                            Stroke="{StaticResource OutlineStrong}"
                             StrokeShape="RoundRectangle 5">
                             <Picker ItemsSource="{Binding StatusList}" SelectedIndex="{Binding PkrStatusSelectedIndex}" />
                         </Border>
@@ -158,7 +159,7 @@
                                 FontFamily="FontAwesome"
                                 Glyph="{Binding BtnAddBookImageSourceGlyph}"
                                 Size="20"
-                                Color="Black" />
+                                Color="{StaticResource OnPrimary}" />
                         </Button.ImageSource>
                     </Button>
                 </VerticalStackLayout>

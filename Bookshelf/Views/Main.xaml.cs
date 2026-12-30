@@ -15,6 +15,6 @@ public partial class Main : ContentPage
     {
         var cell = sender as Border;
         cell.Opacity = 0.5;
-        _ = cell.FadeTo(1, 1000);
+        _ = cell.FadeToAsync(1, 1000);
     }
 }

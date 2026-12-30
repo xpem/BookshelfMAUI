@@ -3,6 +3,7 @@ using Bookshelf.ViewModels;
 using Bookshelf.Views;
 using Models.DTOs;
 using Services;
+using Services.Books.Interfaces;
 using Services.User;
 
 namespace Bookshelf;
@@ -22,41 +23,84 @@ public partial class App : Application
     public IUserSessionService _userSessionService { get; set; }
 
     private IBuildDbService _buildDbService { get; set; }
+
+    private IBookService _bookService { get; set; }
+
     protected override Window CreateWindow(IActivationState? activationState)
     {
-        // Exibe loading enquanto inicializa
-        var loadingPage = new ContentPage
-        {
-            Content = new ActivityIndicator { IsRunning = true, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center }
-        };
-
-        var window = new Window(loadingPage);
+        var window = new Window(BuildLoadingPage());
 
         _ = InitializeAndNavigateAsync(window);
 
         return window;
     }
 
-    private async Task InitializeAndNavigateAsync(Window window)
+    private static ContentPage BuildLoadingPage() => new()
     {
-        await _buildDbService.Init();
-        //await _userService.GetMockUserAsync();
-        //await _accountService.MockAccount(1);
-        //await _categoryService.MockCategories(1);
+        Content = new ActivityIndicator { IsRunning = true, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center }
+    };
 
-        var appShellVM = new AppShellVM(_syncService, _buildDbService, _userService, _userSessionService);
-        await appShellVM.UserFlyoutAsync();
+    /// <summary>
+    /// Sem ela, uma falha na abertura deixaria o app carregando para sempre.
+    /// </summary>
+    private ContentPage BuildErrorPage(Window window)
+    {
+        var retry = new Button { Text = "Tentar de novo" };
 
-        // Se o usuário já está logado, inicia o sync em background
-        var user = await _userSessionService.GetCurrentUserAsync();
-        if (user != null)
-            _syncService.StartThread();
+        retry.Clicked += (_, _) =>
+        {
+            window.Page = BuildLoadingPage();
+            _ = InitializeAndNavigateAsync(window);
+        };
 
-        // Só navega para o Shell após tudo pronto
-        window.Page = new AppShell(appShellVM);
+        return new ContentPage
+        {
+            Content = new VerticalStackLayout
+            {
+                Padding = 30,
+                Spacing = 20,
+                VerticalOptions = LayoutOptions.Center,
+                Children =
+                {
+                    new Label { Text = "Não foi possível abrir o Bookshelf. Tente de novo ou reinicie o aparelho.", HorizontalTextAlignment = TextAlignment.Center },
+                    retry
+                }
+            }
+        };
     }
 
-    public App(ISyncService syncServices, IUserService userService, IBuildDbService buildDbService, IUserSessionService userSessionService)
+    private async Task InitializeAndNavigateAsync(Window window)
+    {
+        try
+        {
+            await _buildDbService.Init();
+            //await _userService.GetMockUserAsync();
+            //await _accountService.MockAccount(1);
+            //await _categoryService.MockCategories(1);
+
+            var appShellVM = new AppShellVM(_syncService, _buildDbService, _userService, _userSessionService, _bookService);
+            appShellVM.Init();
+            await appShellVM.UserFlyoutAsync();
+
+            // Se o usuário já está logado, inicia o sync em background
+            var user = await _userSessionService.GetCurrentUserAsync();
+            if (user != null)
+            {
+                Uid = user.Id;
+                _syncService.StartThread();
+            }
+
+            // Só navega para o Shell após tudo pronto
+            window.Page = new AppShell(appShellVM);
+        }
+        catch (Exception ex)
+        {
+            WriteCrashLog("Startup", ex.ToString());
+            window.Page = BuildErrorPage(window);
+        }
+    }
+
+    public App(ISyncService syncServices, IUserService userService, IBuildDbService buildDbService, IUserSessionService userSessionService, IBookService bookService)
     {
         RegisterCrashHandlers();
 
@@ -64,10 +108,11 @@ public partial class App : Application
         _userService = userService;
         _buildDbService = buildDbService;
         _userSessionService = userSessionService;
+        _bookService = bookService;
         InitializeComponent();
     }
 
-    private static void WriteCrashLog(string source, string content)
+    internal static void WriteCrashLog(string source, string content)
     {
         try
         {

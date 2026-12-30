@@ -23,6 +23,8 @@
 
         public int PageCount { get; set; }
 
+        public bool HasPageCount => PageCount > 0;
+
         public string Thumbnail { get; set; }
 
         public string Description { get; set; }

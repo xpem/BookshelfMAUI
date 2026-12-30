@@ -36,6 +36,9 @@ namespace ApiRepo
             catch { throw; }
         }
 
+        public async Task<ApiResp> InactivateAsync(int id) =>
+            await httpClientFunctions.AuthRequestAsync(RequestsTypes.Delete, $"{ApiKeys.ApiAddress}/bookshelf/book/inactivate/{id}");
+
         public async Task<ApiResp> GetByLastUpdateAsync(DateTime lastUpdate, int page) =>
             await httpClientFunctions.AuthRequestAsync(RequestsTypes.Get, $"{ApiKeys.ApiAddress}/bookshelf/book/byupdatedat/{lastUpdate:yyyy-MM-ddTHH:mm:ss.fff}/{page}");
 

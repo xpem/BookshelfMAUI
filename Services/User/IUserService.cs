@@ -6,11 +6,13 @@ namespace Services.User
     {
         Task<ServiceResponse> AddUser(string name, string email, string password);
 
-        Task<string?> RecoverPassword(string email);
+        Task<ServiceResponse> RecoverPassword(string email);
 
         Task<Models.DTOs.UserDTO?> GetAsync();
 
-        Task<ServiceResponse> SignIn(string email, string password);
+        /// <param name="confirmAccountSwitch">Called with the id of the account stored in the device before its data
+        /// is deleted to sign in with another one. Returning false cancels the sign in.</param>
+        Task<ServiceResponse> SignIn(string email, string password, Func<int, Task<bool>>? confirmAccountSwitch = null);
 
         void UpdateLocalUserLastUpdate(int uid);
     }

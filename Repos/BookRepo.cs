@@ -7,8 +7,6 @@ namespace Repos
 {
     public class BookRepo(IDbContextFactory<BookshelfDbContext> bookshelfDbContext) : IBookRepo
     {
-        readonly int pageSize = 10;
-
         public async Task<int> UpdateAsync(Book book)
         {
             using var context = bookshelfDbContext.CreateDbContext();
@@ -37,14 +35,13 @@ namespace Repos
 
         public async Task<List<TotalBooksGroupedByStatus>> GetTotalBooksGroupedByStatusAsync(int uid)
         {
-            try
-            {
-                using var context = bookshelfDbContext.CreateDbContext();
-                var books = await context.Book.Where(x => x.UserId == uid && !x.Inactive).ToListAsync();
+            using var context = bookshelfDbContext.CreateDbContext();
 
-                return books.GroupBy(x => x.Status).Select(x => new TotalBooksGroupedByStatus { Status = x.Key, Count = x.Count() }).ToList();
-            }
-            catch (Exception) { throw; }
+            // Counted by the database: the books are not loaded
+            return await context.Book.Where(x => x.UserId == uid && !x.Inactive)
+                .GroupBy(x => x.Status)
+                .Select(x => new TotalBooksGroupedByStatus { Status = x.Key, Count = x.Count() })
+                .ToListAsync();
         }
 
         public async Task<Book?> GetBookByLocalIdAsync(int uid, int localId)
@@ -86,6 +83,27 @@ namespace Repos
                 .ToListAsync();
         }
 
+        public async Task<bool> HasUnsyncedAsync(int uid, int? id = null)
+        {
+            using var context = bookshelfDbContext.CreateDbContext();
+            return await context.Book.AnyAsync(x => x.UserId == uid && x.SyncStatus != BookSyncStatus.Synced && (id == null || x.Id == id));
+        }
+
+        public async Task<int> CountUnsyncedAsync(int uid)
+        {
+            using var context = bookshelfDbContext.CreateDbContext();
+            return await context.Book.CountAsync(x => x.UserId == uid && x.SyncStatus != BookSyncStatus.Synced);
+        }
+
+        public async Task<int> RequeueUnsentBooksAsync(int uid)
+        {
+            using var context = bookshelfDbContext.CreateDbContext();
+            return await context.Book
+                .Where(x => x.UserId == uid && (x.SyncStatus == BookSyncStatus.Pushing
+                    || (x.SyncStatus == BookSyncStatus.Synced && x.Id == null && !x.Inactive)))
+                .ExecuteUpdateAsync(y => y.SetProperty(z => z.SyncStatus, BookSyncStatus.Pending));
+        }
+
         public async Task SetSyncStatusAsync(int localId, BookSyncStatus status)
         {
             using var context = bookshelfDbContext.CreateDbContext();
@@ -93,13 +111,29 @@ namespace Repos
                 .ExecuteUpdateAsync(y => y.SetProperty(z => z.SyncStatus, status));
         }
 
-        public async Task SetExternalIdAndSyncedAsync(int localId, int externalId)
+        public async Task SetSyncedAsync(int localId, DateTime sentUpdatedAt)
+        {
+            using var context = bookshelfDbContext.CreateDbContext();
+
+            int synced = await context.Book.Where(x => x.LocalId == localId && x.UpdatedAt == sentUpdatedAt)
+                .ExecuteUpdateAsync(y => y.SetProperty(z => z.SyncStatus, BookSyncStatus.Synced));
+
+            // Changed during the request. The new date keeps the change newer than the version
+            // the server has just stored, otherwise the next pull would overwrite it.
+            if (synced == 0)
+                await context.Book.Where(x => x.LocalId == localId)
+                    .ExecuteUpdateAsync(y => y
+                        .SetProperty(z => z.SyncStatus, BookSyncStatus.Pending)
+                        .SetProperty(z => z.UpdatedAt, DateTime.UtcNow));
+        }
+
+        public async Task SetExternalIdAndSyncedAsync(int localId, int externalId, DateTime sentUpdatedAt)
         {
             using var context = bookshelfDbContext.CreateDbContext();
             await context.Book.Where(x => x.LocalId == localId)
-                .ExecuteUpdateAsync(y => y
-                    .SetProperty(z => z.Id, externalId)
-                    .SetProperty(z => z.SyncStatus, BookSyncStatus.Synced));
+                .ExecuteUpdateAsync(y => y.SetProperty(z => z.Id, externalId));
+
+            await SetSyncedAsync(localId, sentUpdatedAt);
         }
 
         //public async Task<List<Book>> GetBookByAfterUpdatedAtAsync(int uid, DateTime lastUpdate)
@@ -116,50 +150,77 @@ namespace Repos
         public async Task<bool> CheckIfExistsWithSameTitleAsync(int uid, string title, int? localId)
         {
             using var context = bookshelfDbContext.CreateDbContext();
-            if (localId.HasValue)
-                return await context.Book.AnyAsync(x => x.UserId == uid && x.Title != null && EF.Functions.Like(x.Title, $"%{title}%") && x.LocalId != localId);
-            else
-                return await context.Book.AnyAsync(x => x.UserId == uid && x.Title != null && EF.Functions.Like(x.Title, $"%{title}%"));
+            return (await GetLocalIdsByTitleAsync(context, uid, title)).Any(x => x != localId);
         }
 
         public async Task<Book?> GetByTitleOrGoogleIdAsync(int uid, string title, string? googleId)
         {
             using var context = bookshelfDbContext.CreateDbContext();
-            return await context.Book.Where(x => x.UserId == uid && (x.Title != null && EF.Functions.Like(x.Title, $"%{title}%")
-            || x.GoogleId != null && x.GoogleId.Equals(googleId))).FirstOrDefaultAsync();
+
+            // The search key identifies the book better than its title
+            if (!string.IsNullOrEmpty(googleId))
+            {
+                Book? book = await context.Book.Where(x => x.UserId == uid && !x.Inactive && x.GoogleId == googleId).FirstOrDefaultAsync();
+
+                if (book is not null)
+                    return book;
+            }
+
+            List<int> localIds = await GetLocalIdsByTitleAsync(context, uid, title);
+
+            if (localIds.Count == 0)
+                return null;
+
+            int localId = localIds[0];
+            return await context.Book.Where(x => x.UserId == uid && x.LocalId == localId).FirstOrDefaultAsync();
         }
 
-        public async Task<List<Book>> GetByStatusAsync(int uid, Status status, int page, string? searchTitle)
+        /// <summary>
+        /// Active books with exactly this title, ignoring case and outer spaces.
+        /// Compared in memory because SQLite only ignores the case of unaccented letters.
+        /// </summary>
+        private static async Task<List<int>> GetLocalIdsByTitleAsync(BookshelfDbContext context, int uid, string title)
+        {
+            if (string.IsNullOrWhiteSpace(title))
+                return [];
+
+            string searchedTitle = title.Trim();
+
+            var titles = await context.Book.Where(x => x.UserId == uid && !x.Inactive && x.Title != null)
+                .OrderBy(x => x.LocalId).Select(x => new { x.LocalId, x.Title }).ToListAsync();
+
+            return titles.Where(x => string.Equals(x.Title.Trim(), searchedTitle, StringComparison.OrdinalIgnoreCase))
+                .Select(x => x.LocalId).ToList();
+        }
+
+        public async Task<List<BookTitle>> GetTitlesAsync(int uid, Status? status)
         {
             using var context = bookshelfDbContext.CreateDbContext();
-            if (string.IsNullOrEmpty(searchTitle))
-                return await context.Book.Where(x => x.UserId == uid && x.Status == status && x.Inactive == false)
-                    .OrderByDescending(x => x.UpdatedAt).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
-            else
-                return await context.Book.Where(x => x.UserId == uid && x.Status == status && x.Inactive == false && x.Title != null && EF.Functions.Like(x.Title, $"%{searchTitle}%"))
-                    .OrderByDescending(x => x.UpdatedAt).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+            return await context.Book.Where(x => x.UserId == uid && !x.Inactive && (status == null || x.Status == status))
+                .OrderByDescending(x => x.UpdatedAt).ThenByDescending(x => x.LocalId)
+                .Select(x => new BookTitle(x.LocalId, x.Title)).ToListAsync();
         }
 
-        public async Task<List<Book>> GetAsync(int uid, int page, string? searchTitle)
+        public async Task<List<Book>> GetByLocalIdsAsync(int uid, IReadOnlyCollection<int> localIds)
         {
             using var context = bookshelfDbContext.CreateDbContext();
+            Dictionary<int, Book> books = await context.Book.Where(x => x.UserId == uid && !x.Inactive && localIds.Contains(x.LocalId))
+                .ToDictionaryAsync(x => x.LocalId);
 
-            if (string.IsNullOrEmpty(searchTitle))
-                return await context.Book.Where(x => x.UserId == uid && x.Inactive == false).OrderBy(x => x.UpdatedAt).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
-            else
-                return await context.Book.Where(x => x.UserId == uid && x.Inactive == false && x.Title != null && EF.Functions.Like(x.Title, $"%{searchTitle}%")).OrderBy(x => x.UpdatedAt).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+            return [.. localIds.Where(books.ContainsKey).Select(x => books[x])];
         }
 
-        public async Task<int> ExecuteInactivateBookAsync(int localId, int userId)
+        public async Task<int> ExecuteInactivateBookAsync(int localId, int userId, DateTime updatedAt)
         {
             using var context = bookshelfDbContext.CreateDbContext();
 
             return await context.Book.Where(x => x.UserId == userId && x.LocalId == localId).ExecuteUpdateAsync(y => y
               .SetProperty(z => z.Inactive, true)
-              .SetProperty(z => z.UpdatedAt, DateTime.Now));
+              .SetProperty(z => z.SyncStatus, BookSyncStatus.Pending)
+              .SetProperty(z => z.UpdatedAt, updatedAt));
         }
 
-        public async Task<int> ExecuteUpdateBookStatusAsync(int localId, Status status, int score, string comment, int uid)
+        public async Task<int> ExecuteUpdateBookStatusAsync(int localId, Status status, int score, string comment, int uid, DateTime updatedAt)
         {
             using var context = bookshelfDbContext.CreateDbContext();
 
@@ -167,7 +228,8 @@ namespace Repos
                 .SetProperty(z => z.Status, status)
                 .SetProperty(z => z.Score, score)
                 .SetProperty(z => z.Comment, comment)
-                .SetProperty(z => z.UpdatedAt, DateTime.Now));
+                .SetProperty(z => z.SyncStatus, BookSyncStatus.Pending)
+                .SetProperty(z => z.UpdatedAt, updatedAt));
         }
     }
 }

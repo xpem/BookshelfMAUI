@@ -16,7 +16,7 @@
     </Shell.BackButtonBehavior>
     <ContentPage.Resources>
         <Style x:Key="Icon" TargetType="Label">
-            <Setter Property="TextColor" Value="White" />
+            <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
             <Setter Property="HorizontalOptions" Value="Center" />
             <Setter Property="FontSize" Value="70" />
             <Setter Property="FontFamily" Value="FontAwesome" />
@@ -28,12 +28,27 @@
         <Label
             Margin="0,0,0,10"
             HorizontalOptions="Center"
-            Text="Sincronizando..."
-            TextColor="White"
+            HorizontalTextAlignment="Center"
+            Text="{Binding Message}"
+            TextColor="{StaticResource TextPrimary}"
             VerticalOptions="Center" />
         <ProgressBar
             Margin="5,0,5,0"
             Progress="{Binding Progress}"
-            ProgressColor="{StaticResource PrimaryColor}" />
+            ProgressColor="{StaticResource Primary}" />
+        <VerticalStackLayout
+            Margin="20"
+            IsVisible="{Binding HasFailed}"
+            Spacing="10">
+            <Button
+                Command="{Binding RetryCommand}"
+                Style="{StaticResource BtnPrimary}"
+                Text="Tentar de novo" />
+            <Button
+                BackgroundColor="Transparent"
+                Command="{Binding ContinueCommand}"
+                Text="Continuar sem sincronizar"
+                TextColor="{StaticResource TextPrimary}" />
+        </VerticalStackLayout>
     </VerticalStackLayout>
 </ContentPage>

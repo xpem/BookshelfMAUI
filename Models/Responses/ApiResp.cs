@@ -13,6 +13,8 @@ namespace Models.Responses
         public ErrorCodeTypes ErrorCode { get; init; }
 
         public bool TryRefreshToken { get; set; }
+
+        public int? StatusCode { get; init; }
     }
 
     public record ApiError

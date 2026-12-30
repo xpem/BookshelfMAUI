@@ -3,6 +3,7 @@ using Models.Responses;
 using Models.DTOs;
 using Services.Books.Interfaces;
 using Repos.Interfaces;
+using Services.Utils;
 
 namespace Services.Books
 {
@@ -34,14 +35,33 @@ namespace Services.Books
             return totals;
         }
 
+        public async Task<bool> HasUnsyncedAsync(int uid, int? id = null) => await bookDAL.HasUnsyncedAsync(uid, id);
+
+        public async Task<int> CountUnsyncedAsync(int uid) => await bookDAL.CountUnsyncedAsync(uid);
+
         public async Task<Book?> GetAsync(int uid, int localId) => await bookDAL.GetBookByLocalIdAsync(uid, localId);
 
         public async Task<ServiceResponse> UpdateAsync(int uid, bool isOn, Book book)
         {
             if (!await CheckIfExistsBookWithSameTitleAsync(uid, book.Title, book.LocalId))
             {
-                book.UpdatedAt = DateTime.Now;
+                book.UpdatedAt = DateTime.UtcNow;
                 book.UserId = uid;
+
+                // The edit form does not carry these fields: keep the stored values
+                Book? storedBook = await bookDAL.GetBookByLocalIdAsync(uid, book.LocalId);
+
+                if (storedBook is not null)
+                {
+                    book.Id ??= storedBook.Id;
+                    book.BookId ??= storedBook.BookId;
+
+                    if (book.CreatedAt == default)
+                        book.CreatedAt = storedBook.CreatedAt;
+                }
+
+                // Saved as not sent, so the change survives a failed request
+                book.SyncStatus = BookSyncStatus.Pending;
 
                 await bookDAL.UpdateAsync(book);
 
@@ -55,36 +75,51 @@ namespace Services.Books
 
         public async Task<ServiceResponse> AddAsync(int uid, bool isOn, Book book)
         {
-            book.UpdatedAt = DateTime.Now;
+            book.UpdatedAt = DateTime.UtcNow;
             book.UserId = uid;
+
+            if (book.CreatedAt == default)
+                book.CreatedAt = book.UpdatedAt;
 
             if (!book.BookId.HasValue || book.BookId == Guid.Empty)
                 book.BookId = Guid.NewGuid();
 
-            var bookResponse = await bookDAL.GetByTitleOrGoogleIdAsync(uid, book.Title);
+            var bookResponse = await bookDAL.GetByTitleOrGoogleIdAsync(uid, book.Title, book.GoogleId);
 
             if (bookResponse is null)
             {
+                // Never saved as Synced before the server confirms it
+                book.SyncStatus = isOn ? BookSyncStatus.Pushing : BookSyncStatus.Pending;
+
                 await bookDAL.CreateAsync(book);
 
                 if (isOn)
                 {
-                    ServiceResponse response = await booksApiBLL.CreateAsync(book);
+                    ServiceResponse response;
 
-                    if (response.Success)
+                    try
+                    {
+                        response = await booksApiBLL.CreateAsync(book);
+                    }
+                    catch (Exception ex)
+                    {
+                        // Saved locally: the sync cycle will send it, same as when offline
+                        System.Diagnostics.Debug.WriteLine($"[BookService] Create of book {book.LocalId} not sent: {ex.Message}");
+                        await bookDAL.SetSyncStatusAsync(book.LocalId, BookSyncStatus.Pending);
+
+                        return new ServiceResponse() { Success = true };
+                    }
+
+                    if (response.Success && response.Content is not null)
                     {
                         book.Id = Convert.ToInt32(response.Content);
-                        book.SyncStatus = BookSyncStatus.Synced;
-                        await bookDAL.UpdateAsync(book);
+                        await bookDAL.SetExternalIdAndSyncedAsync(book.LocalId, book.Id.Value, book.UpdatedAt);
                     }
                     else
                     {
-                        // Mark as pending for retry
+                        // Saved locally: pending for retry, same as when the request fails
+                        System.Diagnostics.Debug.WriteLine($"[BookService] Create of book {book.LocalId} refused: {response.Content}");
                         await bookDAL.SetSyncStatusAsync(book.LocalId, BookSyncStatus.Pending);
-
-                        if (response.Content is not null)
-                            return new ServiceResponse() { Success = false, Content = response.Content.ToString() };
-                        else return new ServiceResponse() { Success = false };
                     }
                 }
                 else
@@ -97,20 +132,25 @@ namespace Services.Books
             else return new ServiceResponse() { Success = false, Content = "Livro com este título já cadastrado." };
         }
 
-        /// <summary>
-        /// Get books situations by status
-        /// </summary>
-        /// <param name="status"></param>
-        /// <returns></returns>
-        public async Task<List<UIBookItem>> GetByStatusAsync(int uid, int page, int status, string? searchText = null)
+        public async Task<List<int>> GetListIdsAsync(int uid, int status, string? searchText = null)
+        {
+            List<BookTitle> titles = await bookDAL.GetTitlesAsync(uid, status > 0 ? (Status)status : null);
+
+            // Filtered in memory because SQLite does not ignore accents, nor the case of accented letters
+            if (!string.IsNullOrWhiteSpace(searchText))
+            {
+                string search = searchText.Trim().RemoveDiacritics();
+                titles = titles.FindAll(x => x.Title is not null
+                    && x.Title.RemoveDiacritics().Contains(search, StringComparison.OrdinalIgnoreCase));
+            }
+
+            return titles.ConvertAll(x => x.LocalId);
+        }
+
+        public async Task<List<UIBookItem>> GetListItemsAsync(int uid, IReadOnlyCollection<int> localIds)
         {
             List<UIBookItem> listBooksItens = [];
-            List<Book> list;
-
-            if (status > 0)
-                list = await bookDAL.GetByStatusAsync(uid, (Status)status, page, searchText);
-            else
-                list = await bookDAL.GetAsync(uid, page, searchText);
+            List<Book> list = await bookDAL.GetByLocalIdsAsync(uid, localIds);
 
             string SubtitleAndVol;
 
@@ -134,7 +174,7 @@ namespace Services.Books
                     Authors = book.Authors,// + "; Ano: " + book.Year,
                     Pages = book.Pages.ToString(),
                     SubtitleAndVol = SubtitleAndVol,
-                    Cover = book.Cover,
+                    Cover = book.Cover.ToSecureUrl(),
                 };
 
                 if (book.Status is not null && (Status)book.Status == Status.Read)                
@@ -152,11 +192,11 @@ namespace Services.Books
 
             if (book is not null)
             {
-                book.UpdatedAt = DateTime.Now;
+                book.UpdatedAt = DateTime.UtcNow;
                 book.UserId = uid;
                 book.Inactive = true;
 
-                await bookDAL.ExecuteInactivateBookAsync(localId, book.UserId);
+                await bookDAL.ExecuteInactivateBookAsync(localId, book.UserId, book.UpdatedAt);
 
                 _ = ApiUpdateBook(book, isOn);
             }
@@ -170,13 +210,13 @@ namespace Services.Books
 
                 if (book is not null)
                 {
-                    book.UpdatedAt = DateTime.Now;
+                    book.UpdatedAt = DateTime.UtcNow;
                     book.Status = status;
                     book.Score = score;
                     book.Comment = comment;
                     book.UserId = uid;
 
-                    await bookDAL.ExecuteUpdateBookStatusAsync(localId, status, score, comment, book.UserId);
+                    await bookDAL.ExecuteUpdateBookStatusAsync(localId, status, score, comment, book.UserId, book.UpdatedAt);
 
                     _ = ApiUpdateBook(book, isOn);
                 }
@@ -186,12 +226,28 @@ namespace Services.Books
 
         private async Task ApiUpdateBook(Book book, bool isOn)
         {
-            if (isOn)
+            // Without a server id the sync cycle has to create the book first
+            if (isOn && book.Id > 0)
             {
-                ServiceResponse resp = await booksApiBLL.UpdateAsync(book);
+                bool sent = false;
 
-                if (resp.Success)
-                    await bookDAL.SetSyncStatusAsync(book.LocalId, BookSyncStatus.Synced);
+                try
+                {
+                    await bookDAL.SetSyncStatusAsync(book.LocalId, BookSyncStatus.Pushing);
+
+                    ServiceResponse resp = book.Inactive
+                        ? await booksApiBLL.InactivateAsync(book.Id.Value)
+                        : await booksApiBLL.UpdateAsync(book);
+
+                    sent = resp.Success;
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[BookService] Update of book {book.LocalId} not sent: {ex.Message}");
+                }
+
+                if (sent)
+                    await bookDAL.SetSyncedAsync(book.LocalId, book.UpdatedAt);
                 else
                     await bookDAL.SetSyncStatusAsync(book.LocalId, BookSyncStatus.Pending);
             }

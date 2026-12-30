@@ -32,6 +32,11 @@ public partial class BorderedEntry : VerticalStackLayout
 
     public int MaxLength { get => (int)GetValue(MaxLengthProperty); set { SetValue(MaxLengthProperty, value); } }
 
+    public static readonly BindableProperty KeyboardProperty = BindableProperty.Create(
+      propertyName: nameof(Keyboard), returnType: typeof(Keyboard), declaringType: typeof(BorderedEntry), defaultValue: Keyboard.Default, defaultBindingMode: BindingMode.OneWay);
+
+    public Keyboard Keyboard { get => (Keyboard)GetValue(KeyboardProperty); set { SetValue(KeyboardProperty, value); } }
+
     //public static readonly BindableProperty TextTransformProperty = BindableProperty.Create(
     //  propertyName: nameof(TextTransformValue), returnType: typeof(TextTransform), declaringType: typeof(BorderedEntry), defaultValue: TextTransform.Default, defaultBindingMode: BindingMode.OneWay);
 

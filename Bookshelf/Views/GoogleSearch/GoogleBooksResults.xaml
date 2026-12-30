@@ -21,12 +21,13 @@
                 FontFamily="FontAwesome"
                 FontSize="20"
                 Text="{x:Static Icons:IconFont.Search}"
-                TextColor="{StaticResource White}"
+                TextColor="{StaticResource TextPrimary}"
                 VerticalOptions="Center" />
             <Label
+                FontFamily="PlayfairDisplayMedium"
                 FontSize="17"
                 Text="{Binding PageTitle}"
-                TextColor="{StaticResource White}"
+                TextColor="{StaticResource TextPrimary}"
                 VerticalOptions="Center" />
         </HorizontalStackLayout>
     </Shell.TitleView>
@@ -35,6 +36,10 @@
             BindingContext="{Binding BindingContext, Source={x:Reference this}, x:DataType=GoogleBooksResultsVM}"
             Command="{Binding AppearingCommand}"
             EventName="Appearing" />
+        <toolkit:EventToCommandBehavior
+            BindingContext="{Binding BindingContext, Source={x:Reference this}, x:DataType=GoogleBooksResultsVM}"
+            Command="{Binding DisappearingCommand}"
+            EventName="Disappearing" />
     </ContentPage.Behaviors>
     <ContentPage.Content>
         <Grid>
@@ -49,7 +54,7 @@
                 Style="{StaticResource BorderPrimary}">
                 <StackLayout Margin="0" IsEnabled="{Binding IsConnected}">
                     <components:BorderedEntry
-                        LabelText="Digite o título do livro"
+                        LabelText="Digite o título ou autor"
                         MaxLength="100"
                         Text="{Binding SearchText}" />
                 </StackLayout>
@@ -60,8 +65,26 @@
                 Padding="5"
                 BackgroundColor="Transparent"
                 StrokeShape="RoundRectangle 10">
-                <Grid>
+                <Grid RowDefinitions="Auto,*">
+                    <VerticalStackLayout
+                        Padding="10"
+                        IsVisible="{Binding HasMessage}"
+                        Spacing="10">
+                        <Label
+                            FontFamily="EBGaramondRegular"
+                            FontSize="16"
+                            HorizontalTextAlignment="Center"
+                            Text="{Binding Message}"
+                            TextColor="{StaticResource TextPrimary}" />
+                        <Button
+                            Command="{Binding RetryCommand}"
+                            HorizontalOptions="Center"
+                            IsVisible="{Binding HasFailed}"
+                            Style="{StaticResource BtnPrimary}"
+                            Text="Tentar de novo" />
+                    </VerticalStackLayout>
                     <Label
+                        Grid.Row="1"
                         Margin="0,0,0,10"
                         FontFamily="FontAwesome"
                         FontSize="40"
@@ -69,9 +92,10 @@
                         IsVisible="{Binding IsNotConnected}"
                         SemanticProperties.Description="Status da conexão"
                         Text="{x:Static Icons:IconFont.Wifi}"
-                        TextColor="{x:Static Colors.Red}"
+                        TextColor="{StaticResource Danger}"
                         VerticalOptions="Center" />
                     <CollectionView
+                        Grid.Row="1"
                         IsVisible="{Binding IsConnected}"
                         ItemsSource="{Binding GoogleBooksList}"
                         RemainingItemsThreshold="2"
@@ -81,54 +105,44 @@
                         <CollectionView.ItemTemplate>
                             <DataTemplate x:DataType="model:UIGoogleBook">
                                 <Border
-                                    Margin="0,0,0,5"
+                                    Margin="0,0,0,8"
                                     Padding="10"
-                                    BackgroundColor="#101923"
-                                    Stroke="#2B659B"
+                                    BackgroundColor="{StaticResource Surface}"
+                                    Stroke="{StaticResource Outline}"
                                     StrokeShape="RoundRectangle 10">
-                                    <StackLayout HorizontalOptions="Fill" Orientation="Vertical">
-                                        <Label
-                                            FontFamily="EBGaramondSemiBold"
-                                            FontSize="20"
-                                            LineBreakMode="TailTruncation"
-                                            MaxLines="1"
-                                            Text="{Binding Title}"
-                                            TextColor="#98BDD3" />
-                                        <Grid HeightRequest="150" HorizontalOptions="Fill">
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="20" />
-                                                <RowDefinition Height="*" />
-                                            </Grid.RowDefinitions>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="3*" />
-                                                <ColumnDefinition Width="6*" />
-                                            </Grid.ColumnDefinitions>
-                                            <Image
-                                                Grid.RowSpan="4"
-                                                Grid.Column="1"
-                                                Aspect="AspectFit"
-                                                HorizontalOptions="End"
-                                                Source="{Binding Thumbnail}" />
+                                    <Grid ColumnDefinitions="80,*" ColumnSpacing="14">
+                                        <Border
+                                            BackgroundColor="{StaticResource BarBackground}"
+                                            HeightRequest="120"
+                                            StrokeShape="RoundRectangle 4"
+                                            StrokeThickness="0"
+                                            VerticalOptions="Start"
+                                            WidthRequest="80">
+                                            <Image Aspect="AspectFill" Source="{Binding Thumbnail}" />
+                                        </Border>
+                                        <VerticalStackLayout Grid.Column="1" Spacing="3">
+                                            <Label
+                                                FontFamily="PlayfairDisplayMedium"
+                                                FontSize="19"
+                                                LineBreakMode="TailTruncation"
+                                                MaxLines="2"
+                                                Text="{Binding Title}"
+                                                TextColor="{StaticResource TextPrimary}" />
                                             <Label
                                                 FontFamily="EBGaramondRegular"
-                                                FontSize="15"
-                                                HorizontalTextAlignment="Start"
+                                                FontSize="16"
                                                 LineBreakMode="TailTruncation"
+                                                MaxLines="1"
                                                 Text="{Binding Authors}"
-                                                TextColor="#98BDD3"
-                                                VerticalTextAlignment="Start" />
+                                                TextColor="{StaticResource TextSecondary}" />
                                             <Label
-                                                Grid.Row="1"
-                                                Grid.Column="0"
                                                 FontFamily="EBGaramondRegular"
                                                 FontSize="15"
-                                                HorizontalTextAlignment="Start"
-                                                LineBreakMode="TailTruncation"
+                                                IsVisible="{Binding HasPageCount}"
                                                 Text="{Binding PageCount, StringFormat='Páginas: {0:F0}'}"
-                                                TextColor="White"
-                                                VerticalTextAlignment="Start" />
-                                        </Grid>
-                                    </StackLayout>
+                                                TextColor="{StaticResource TextSecondary}" />
+                                        </VerticalStackLayout>
+                                    </Grid>
                                 </Border>
                             </DataTemplate>
                         </CollectionView.ItemTemplate>
@@ -144,11 +158,12 @@
                                     IsRunning="{Binding IsBusy}"
                                     IsVisible="{Binding IsBusy}"
                                     VerticalOptions="Center"
-                                    Color="#2196F3" />
+                                    Color="{StaticResource Primary}" />
                             </Grid>
                         </CollectionView.Footer>
                     </CollectionView>
                     <Button
+                        Grid.Row="1"
                         Command="{Binding CreateBookCommand}"
                         ContentLayout="Top,0"
                         CornerRadius="50"
@@ -162,7 +177,7 @@
                                 FontFamily="FontAwesome"
                                 Glyph="{x:Static Icons:IconFont.Plus}"
                                 Size="30"
-                                Color="Black" />
+                                Color="{StaticResource OnPrimary}" />
                         </Button.ImageSource>
                     </Button>
                 </Grid>

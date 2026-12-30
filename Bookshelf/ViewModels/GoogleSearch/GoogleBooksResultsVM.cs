@@ -1,61 +1,52 @@
 ﻿using Bookshelf.Views;
-using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Models.Books.GoogleApi;
 using Services.Books;
-using Services.Utils;
 using System.Collections.ObjectModel;
-
 
 namespace Bookshelf.ViewModels.GoogleSearch
 {
     public partial class GoogleBooksResultsVM : ViewModelBase
     {
+        private readonly BookSearch bookSearch = new(OpenLibraryApiService.GetBooks);
+
+        /// <summary>
+        /// changes when the text does: what was started before no longer updates the screen
+        /// </summary>
+        private int searchVersion;
 
         string pageTitle = "Busca";
 
-        public string PageTitle
-        {
-            get => pageTitle; set { if (pageTitle != value) { SetProperty(ref (pageTitle), value); } }
-        }
+        public string PageTitle { get => pageTitle; set => SetProperty(ref pageTitle, value); }
 
         bool isNotConnected, isConnected;
 
-        public bool IsNotConnected
+        public bool IsNotConnected { get => isNotConnected; set => SetProperty(ref isNotConnected, value); }
+
+        public bool IsConnected { get => isConnected; set => SetProperty(ref isConnected, value); }
+
+        string message;
+
+        /// <summary>
+        /// what happened with the search, when there is something to tell
+        /// </summary>
+        public string Message
         {
-            get => isNotConnected; set { if (IsNotConnected != value) { SetProperty(ref (isNotConnected), value); } }
-        }
-
-        public bool IsConnected
-        {
-            get => isConnected; set { if (IsConnected != value) { SetProperty(ref (isConnected), value); } }
-        }
-
-        private int CurrentPage;
-        private int TotalItems;
-        private CancellationTokenSource _searchCts;
-
-        private ObservableCollection<UIGoogleBook> googleBooksList = [];
-
-        public ObservableCollection<UIGoogleBook> GoogleBooksList
-        {
-            get => googleBooksList;
+            get => message;
             set
             {
-                if (googleBooksList != value)
-                {
-                    SetProperty(ref (googleBooksList), value);
-                }
+                if (SetProperty(ref message, value))
+                    OnPropertyChanged(nameof(HasMessage));
             }
         }
 
-        [RelayCommand]
-        public Task Appearing()
-        {
-            IsConnected = IsOn;
-            IsNotConnected = !IsOn;
-            return Task.CompletedTask;
-        }
+        public bool HasMessage => !string.IsNullOrEmpty(message);
+
+        bool hasFailed;
+
+        public bool HasFailed { get => hasFailed; set => SetProperty(ref hasFailed, value); }
+
+        public ObservableCollection<UIGoogleBook> GoogleBooksList { get; } = [];
 
         string searchText;
 
@@ -64,84 +55,110 @@ namespace Bookshelf.ViewModels.GoogleSearch
             get => searchText;
             set
             {
-                if (searchText != value)
-                {
-                    SetProperty(ref (searchText), value);
-                    DebounceSearch();
-                }
+                if (SetProperty(ref searchText, value))
+                    _ = SearchAsync();
             }
         }
 
         [RelayCommand]
-        public async Task LoadMore()
+        private void Appearing()
         {
-            CurrentPage++;
-            await LoadGoogleBooksAsync(CurrentPage);
+            Connectivity.ConnectivityChanged -= OnConnectivityChanged;
+            Connectivity.ConnectivityChanged += OnConnectivityChanged;
+
+            UpdateConnection();
         }
 
-        /// <summary>
-        /// is necessary the config: android:usesCleartextTraffic="true"
-        /// </summary>
-        /// <param name="pageNumber"></param>
-        private async Task LoadGoogleBooksAsync(int pageNumber)
+        [RelayCommand]
+        private void Disappearing() => Connectivity.ConnectivityChanged -= OnConnectivityChanged;
+
+        private void OnConnectivityChanged(object sender, ConnectivityChangedEventArgs e)
+            => MainThread.BeginInvokeOnMainThread(UpdateConnection);
+
+        private void UpdateConnection()
         {
             IsConnected = IsOn;
             IsNotConnected = !IsOn;
 
-            if (IsNotConnected) { return; }
+            //continues the search interrupted by the lack of connection
+            if (IsConnected && HasFailed)
+                _ = LoadNextPageAsync();
+        }
 
-            if (!string.IsNullOrEmpty(SearchText))
+        private async Task SearchAsync()
+        {
+            int version = ++searchVersion;
+
+            //cancels the previous search at once, not only after the delay
+            bookSearch.Reset(null);
+            IsBusy = false;
+
+            //waits for the user to stop typing
+            await Task.Delay(800);
+
+            if (version != searchVersion)
+                return;
+
+            GoogleBooksList.Clear();
+            bookSearch.Reset(SearchText);
+
+            await LoadNextPageAsync();
+        }
+
+        [RelayCommand]
+        private Task Retry() => LoadNextPageAsync();
+
+        /// <summary>
+        /// called while scrolling: after a failure, only tries again when asked
+        /// </summary>
+        [RelayCommand]
+        private Task LoadMore() => HasFailed || IsBusy ? Task.CompletedTask : LoadNextPageAsync();
+
+        private async Task LoadNextPageAsync()
+        {
+            int version = searchVersion;
+
+            HasFailed = false;
+            Message = null;
+
+            if (!bookSearch.HasMore)
+                return;
+
+            IsBusy = true;
+
+            try
             {
-                IsBusy = true;
+                List<UIGoogleBook> books = await bookSearch.LoadNextAsync();
 
-                string _searchText = SearchText.RemoveDiacritics().ToUpper();
+                if (books is null || version != searchVersion)
+                    return;
 
-                // Open Library uses 1-based pages
-                int page = pageNumber + 1;
+                foreach (UIGoogleBook book in books)
+                    GoogleBooksList.Add(book);
 
-                int loadedCount = (pageNumber) * 10;
+                if (GoogleBooksList.Count == 0)
+                    Message = "Nenhum livro encontrado. Confira se as palavras estão completas.";
+            }
+            catch (Exception ex)
+            {
+                if (version != searchVersion)
+                    return;
 
-                if (loadedCount == 0 || loadedCount < TotalItems)
-                {
-                   (List<UIGoogleBook> googleBooksListResult, TotalItems) = await OpenLibraryApiService.GetBooks(_searchText, page);
+                //without connection or a slow server are expected, and only shown
+                if (ex is not (HttpRequestException or TaskCanceledException))
+                    App.WriteCrashLog(nameof(GoogleBooksResultsVM), ex.ToString());
 
-                    foreach (UIGoogleBook googleBookItem in googleBooksListResult)
-                    {
-                        GoogleBooksList.Add(googleBookItem);
-                    }
-                }
-
-                IsBusy = false;
+                HasFailed = true;
+                Message = IsOn ? "Não foi possível buscar os livros." : "Sem conexão com a internet.";
+            }
+            finally
+            {
+                if (version == searchVersion)
+                    IsBusy = false;
             }
         }
 
         [RelayCommand]
-        public async Task CreateBook() => await Shell.Current.GoToAsync($"{nameof(AddBook)}");
-
-        private async void DebounceSearch()
-        {
-            _searchCts?.Cancel();
-            _searchCts = new CancellationTokenSource();
-            var token = _searchCts.Token;
-
-            try
-            {
-                await Task.Delay(800, token);
-
-                if (token.IsCancellationRequested) return;
-
-                GoogleBooksList.Clear();
-                CurrentPage = 0;
-                await LoadGoogleBooksAsync(CurrentPage);
-            }
-            catch (TaskCanceledException)
-            {
-                // esperado quando o usuário continua digitando
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Search error: {ex.Message}");
-            }
-        }
+        private async Task CreateBook() => await Shell.Current.GoToAsync($"{nameof(AddBook)}");
     }
 }

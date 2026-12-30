@@ -295,106 +295,104 @@ namespace Bookshelf.ViewModels.Book
         [RelayCommand]
         public async Task InsertBook()
         {
+            if (!await VerrifyFields())
+                return;
+
+            BtnInsertIsEnabled = false;
+
             try
             {
-                if (await VerrifyFields())
+                Models.DTOs.Book book = BuildBookFromFields();
+                bool isUpdate = !string.IsNullOrEmpty(LocalId);
+                int uid = ((App)Application.Current).Uid.Value;
+
+                Models.Responses.ServiceResponse response = isUpdate
+                    ? await bookBLL.UpdateAsync(uid, IsOn, book)
+                    : await bookBLL.AddAsync(uid, IsOn, book);
+
+                //stays on the page, so what was typed is not lost
+                if (!response.Success)
                 {
-                    BtnInsertIsEnabled = false;
-
-                    int? _year = !string.IsNullOrEmpty(Year) ? Convert.ToInt32(Year) : null;
-                    int? _volume = !string.IsNullOrEmpty(Volume) ? Convert.ToInt32(Volume) : null;
-
-                    if (Cover?.Length > 2000) Cover = null;
-
-                    Models.DTOs.Book book = new()
-                    {
-                        Title = Title.Truncate(100),
-                        SubTitle = SubTitle.Truncate(100),
-                        Authors = Authors.Truncate(150),
-                        Year = _year,
-                        Isbn = Isbn.Truncate(100),
-                        Pages = Convert.ToInt32(Pages),
-                        Genre = Genre.Truncate(50),
-                        Volume = _volume,
-                        Cover = Cover,
-                        GoogleId = GoogleKey,
-                    };
-
-                    //cadastra o livro 
-                    string mensagem;
-
-                    //caso tenha avaliação
-                    if (pkrStatusSelectedIndex > 0)
-                    {
-                        int rate = 0;
-                        if (pkrStatusSelectedIndex == 3)
-                            rate = Convert.ToInt32(Math.Round(Convert.ToDecimal(Rate), MidpointRounding.AwayFromZero));
-
-
-                        book.Status = (Status)pkrStatusSelectedIndex;
-
-                        book.Score = rate;
-                        book.Comment = comment.Truncate(350);
-
-                        mensagem = "Livro e avaliação";
-                    }
-                    else
-                    {
-                        book.Status = 0;
-                        book.Score = 0;
-                        book.Comment = "";
-                        mensagem = "Livro";
-                    }
-
-                    if (!string.IsNullOrEmpty(LocalId))
-                    {
-                        book.LocalId = Convert.ToInt32(LocalId);
-
-                        if (!string.IsNullOrEmpty(BookId))
-                            book.Id = Convert.ToInt32(BookId);
-
-                        Models.Responses.ServiceResponse uptRes = await bookBLL.UpdateAsync(((App)Application.Current).Uid.Value, IsOn, book);
-
-                        if (!uptRes.Success)
-                        {
-                            if (uptRes.Content is not null)
-                                mensagem = uptRes.Content as string;
-                            else mensagem = "Ocorreu um erro ao atualizar o livro";
-                        }
-                        else
-                            mensagem += " atualizados";
-                    }
-                    else
-                    {
-                        Models.Responses.ServiceResponse addRes = await bookBLL.AddAsync(((App)Application.Current).Uid.Value, IsOn, book);
-
-                        if (!addRes.Success)
-                        {
-                            if (addRes.Content is not null)
-                                mensagem = addRes.Content as string;
-                            else mensagem = "Ocorreu um erro ao cadastrar o livro";
-                        }
-                        else
-                            mensagem += " cadastrados";
-                    }
-
-
-                    if (DeviceInfo.Platform == DevicePlatform.iOS || DeviceInfo.Platform == DevicePlatform.Android)
-                    {
-                        ToastDuration duration = ToastDuration.Short;
-
-                        var toast = Toast.Make(mensagem, duration, 15);
-                        await toast.Show();
-                    }
-                    else
-                        await Application.Current.Windows[0].Page.DisplayAlert("", mensagem, null, "Ok");
-
-                    await Shell.Current.GoToAsync("..");
-
+                    await ShowAlertAsync(response.Content as string
+                        ?? (isUpdate ? "Ocorreu um erro ao atualizar o livro" : "Ocorreu um erro ao cadastrar o livro"));
+                    return;
                 }
             }
-            catch (Exception) { throw; }
+            catch (Exception ex)
+            {
+                App.WriteCrashLog(nameof(AddBookVM), ex.ToString());
+                await ShowAlertAsync("Ocorreu um erro ao salvar o livro");
+                return;
+            }
+            finally
+            {
+                BtnInsertIsEnabled = true;
+            }
+
+            await ShowSavedMessageAsync();
+
+            await Shell.Current.GoToAsync("..");
         }
+
+        private Models.DTOs.Book BuildBookFromFields()
+        {
+            Models.DTOs.Book book = new()
+            {
+                Title = Title.Trim().Truncate(100),
+                SubTitle = SubTitle.Truncate(100),
+                Authors = Authors.Truncate(150),
+                Year = ParseNumber(Year),
+                Isbn = Isbn.Truncate(100),
+                Pages = ParseNumber(Pages),
+                Genre = Genre.Truncate(50),
+                Volume = ParseNumber(Volume),
+                Cover = Cover?.Length > 2000 ? null : Cover,
+                GoogleId = GoogleKey,
+                Status = Status.None,
+                Score = 0,
+                Comment = "",
+            };
+
+            if (PkrStatusSelectedIndex > 0)
+            {
+                book.Status = (Status)PkrStatusSelectedIndex;
+                book.Score = book.Status == Status.Read ? Rate ?? 0 : 0;
+                book.Comment = Comment.Truncate(350);
+            }
+
+            if (!string.IsNullOrEmpty(LocalId))
+            {
+                book.LocalId = Convert.ToInt32(LocalId);
+
+                if (!string.IsNullOrEmpty(BookId))
+                    book.Id = Convert.ToInt32(BookId);
+            }
+
+            return book;
+        }
+
+        private async Task ShowSavedMessageAsync()
+        {
+            bool isUpdate = !string.IsNullOrEmpty(LocalId);
+
+            string message = PkrStatusSelectedIndex == (int)Status.Read
+                ? (isUpdate ? "Livro e avaliação atualizados" : "Livro e avaliação cadastrados")
+                : (isUpdate ? "Livro atualizado" : "Livro cadastrado");
+
+            if (DeviceInfo.Platform == DevicePlatform.iOS || DeviceInfo.Platform == DevicePlatform.Android)
+                await Toast.Make(message, ToastDuration.Short, 15).Show();
+            else
+                await ShowAlertAsync(message, "");
+        }
+
+        private static Task ShowAlertAsync(string message, string title = "Aviso")
+            => Application.Current.Windows[0].Page.DisplayAlertAsync(title, message, null, "Ok");
+
+        /// <summary>
+        /// Only digits are accepted: null when empty or invalid.
+        /// </summary>
+        private static int? ParseNumber(string text)
+            => int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int number) ? number : null;
 
         #endregion
         #endregion
@@ -416,44 +414,61 @@ namespace Bookshelf.ViewModels.Book
             BtnAddBookImageSourceGlyph = IconFont.Plus;
             pkrStatusSelectedIndex = 1;
 
-            if (string.IsNullOrEmpty(LocalId))
+            //saving before the book is loaded would overwrite it with an incomplete form
+            BtnInsertIsEnabled = false;
+
+            try
             {
-                if (UIGoogleBook is not null)
-                    GetGoogleBookAsync(UIGoogleBook);
+                await LoadAsync();
+                BtnInsertIsEnabled = true;
+            }
+            catch (Exception ex)
+            {
+                App.WriteCrashLog(nameof(AddBookVM), ex.ToString());
+                await ShowAlertAsync("Não foi possível carregar o livro");
+            }
+        }
 
-                if (!string.IsNullOrEmpty(Title) || UIGoogleBook is not null)
+        private async Task LoadAsync()
+        {
+            int uid = ((App)Application.Current).Uid.Value;
+
+            if (!string.IsNullOrEmpty(LocalId))
+            {
+                BuildBook(await bookBLL.GetAsync(uid, Convert.ToInt32(LocalId))
+                    ?? throw new InvalidOperationException($"Book {LocalId} not found."));
+                return;
+            }
+
+            if (UIGoogleBook is not null)
+            {
+                GetGoogleBookAsync(UIGoogleBook);
+
+                Models.DTOs.Book _book = await bookBLL.GetbyTitleOrGoogleIdAsync(uid, Title.Truncate(100), UIGoogleBook.Id);
+
+                if (_book is not null)
                 {
-                    Models.DTOs.Book _book = await bookBLL.GetbyTitleOrGoogleIdAsync(((App)Application.Current).Uid.Value, Title, UIGoogleBook.Id);
-
-                    if (_book is not null)
-                    {
-                        BuildBook(_book);
-
-                        LocalId = _book.LocalId.ToString();
-                    }
-                }
-
-                if (string.IsNullOrEmpty(LocalId))
-                {
-                    RatingBarIsVisible = LblRatingBarIsVisible = EdtCommentIsVisible = false;
-
-                    if (UIGoogleBook is null)
-                        Cover = Title = SubTitle = Authors = Year = Pages = "";
-
-                    Isbn = Genre = Volume = "";
+                    LocalId = _book.LocalId.ToString();
+                    BuildBook(_book);
+                    return;
                 }
             }
-            else _ = GetBookAsync(Convert.ToInt32(LocalId));
+            else
+                Cover = Title = SubTitle = Authors = Year = Pages = "";
+
+            RatingBarIsVisible = LblRatingBarIsVisible = EdtCommentIsVisible = false;
+            Isbn = Genre = Volume = "";
         }
 
         protected void GetGoogleBookAsync(UIGoogleBook uIGoogleBook)
         {
+            GoogleKey = uIGoogleBook.Id;
             Cover = uIGoogleBook.Thumbnail;
             Title = uIGoogleBook.Title;
             SubTitle = uIGoogleBook.Subtitle;
             Authors = uIGoogleBook.Authors;
             Year = uIGoogleBook.PublishedDate;
-            Pages = uIGoogleBook.PageCount.ToString();
+            Pages = uIGoogleBook.PageCount > 0 ? uIGoogleBook.PageCount.ToString() : "";
 
             if (!string.IsNullOrEmpty(Cover))
             {
@@ -476,8 +491,12 @@ namespace Bookshelf.ViewModels.Book
             Comment = book.Comment;
             PkrStatusSelectedIndex = Convert.ToInt32(book.Status);
 
-            GoogleKey ??= book.GoogleId;
-            Cover ??= book.Cover;
+            //the stored values win: the search result only fills what is missing
+            if (!string.IsNullOrEmpty(book.GoogleId))
+                GoogleKey = book.GoogleId;
+
+            if (!string.IsNullOrEmpty(book.Cover))
+                Cover = book.Cover.ToSecureUrl();
 
             if (!string.IsNullOrEmpty(Cover))
             {
@@ -488,10 +507,7 @@ namespace Bookshelf.ViewModels.Book
             if (book.Status > 0)
             {
                 Situation = book.Status.ToString();
-                Rate = book.Score.Value;
-
-                if (book.Score.HasValue)
-                    Rate = book.Score.Value;
+                Rate = book.Score ?? 0;
 
                 Comment = book.Comment;
             }
@@ -508,36 +524,23 @@ namespace Bookshelf.ViewModels.Book
             BtnInsertIsVisible = true;
         }
 
-        /// <summary>
-        /// get book by book key
-        /// </summary>
-        protected async Task GetBookAsync(int localId) => BuildBook(await bookBLL.GetAsync(((App)Application.Current).Uid.Value, localId));
-
         private async Task<bool> VerrifyFields()
         {
-            bool ValidInfo = true;
+            string message = null;
 
-            if (string.IsNullOrEmpty(Title))
-                ValidInfo = false;
+            if (string.IsNullOrWhiteSpace(Title) || string.IsNullOrWhiteSpace(Authors) || string.IsNullOrEmpty(Pages))
+                message = "Preencha os campos obrigatórios";
+            else if (ParseNumber(Pages) is null or 0)
+                message = "Informe um número de páginas válido";
+            else if (!string.IsNullOrEmpty(Year) && ParseNumber(Year) is null)
+                message = "Informe um ano válido";
+            else if (!string.IsNullOrEmpty(Volume) && ParseNumber(Volume) is null)
+                message = "Informe um volume válido";
 
-            if (string.IsNullOrEmpty(Authors))
-                ValidInfo = false;
+            if (message is not null)
+                await ShowAlertAsync(message);
 
-            if (string.IsNullOrEmpty(Pages))
-            {
-                if (int.TryParse(Pages, out int pages))
-                {
-                    if (pages <= 0)
-                        ValidInfo = false;
-                }
-                else
-                    ValidInfo = false;
-            }
-
-            if (!ValidInfo)
-                await Application.Current.Windows[0].Page.DisplayAlert("Aviso", "Preencha os campos obrigatórios", null, "Ok");
-
-            return ValidInfo;
+            return message is null;
         }
     }
 }

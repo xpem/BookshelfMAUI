@@ -17,7 +17,7 @@
         private static void OnEntryTextChanged(object sender, TextChangedEventArgs args)
         {
             if (string.IsNullOrEmpty(args.NewTextValue)) return;
-            if (!double.TryParse(args.NewTextValue, out _))
+            if (!args.NewTextValue.All(char.IsAsciiDigit))
                 ((Entry)sender).Text = args.OldTextValue;
         }
     }

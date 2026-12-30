@@ -8,8 +8,8 @@
     <FlexLayout HorizontalOptions="Fill">
         <FlexLayout.Background>
             <LinearGradientBrush>
-                <GradientStop Offset="0.1" Color="{StaticResource SecondaryBGColor}" />
-                <GradientStop Offset="1.0" Color="{StaticResource TitleBarSecondaryBGColor}" />
+                <GradientStop Offset="0.1" Color="{StaticResource BarBackground}" />
+                <GradientStop Offset="1.0" Color="{StaticResource Surface}" />
             </LinearGradientBrush>
         </FlexLayout.Background>
         <Grid HorizontalOptions="Fill">
@@ -29,7 +29,7 @@
                 FontSize="30"
                 HorizontalOptions="Center"
                 Text="{x:Static Icons:IconFont.User}"
-                TextColor="White"
+                TextColor="{StaticResource TextPrimary}"
                 VerticalOptions="Center" />
             <Label
                 Grid.Row="0"
@@ -39,7 +39,7 @@
                 HorizontalOptions="Start"
                 LineBreakMode="TailTruncation"
                 Text="{Binding Source={x:Reference this}, Path=Name}"
-                TextColor="White"
+                TextColor="{StaticResource TextPrimary}"
                 VerticalOptions="End" />
             <Label
                 Grid.Row="1"
@@ -49,7 +49,7 @@
                 HorizontalOptions="Start"
                 LineBreakMode="TailTruncation"
                 Text="{Binding Source={x:Reference this}, Path=Email}"
-                TextColor="White"
+                TextColor="{StaticResource TextPrimary}"
                 VerticalOptions="Start" />
         </Grid>
     </FlexLayout>

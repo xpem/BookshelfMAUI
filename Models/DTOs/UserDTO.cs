@@ -11,6 +11,9 @@
         [Obsolete("Use RefreshToken instead. Kept for migration compatibility.")]
         public string? Password { get; set; }
 
+        /// <summary>
+        /// Usually null when read from the database: the tokens are read through ITokenRepo.
+        /// </summary>
         public string? Token { get; set; }
 
         public string? RefreshToken { get; set; }

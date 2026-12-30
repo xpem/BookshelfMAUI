@@ -9,6 +9,8 @@ namespace Services.Books.Interfaces
 
         Task<ServiceResponse> UpdateAsync(Book book);
 
+        Task<ServiceResponse> InactivateAsync(int id);
+
         Task<ServiceResponse> GetByLastUpdateAsync(DateTime lastUpdate, int page);
     }
 }

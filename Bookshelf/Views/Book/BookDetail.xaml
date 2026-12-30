@@ -17,31 +17,33 @@
                 FontFamily="FontAwesome"
                 FontSize="17"
                 Text="{x:Static Icons:IconFont.Book}"
-                TextColor="{StaticResource White}"
+                TextColor="{StaticResource TextPrimary}"
                 VerticalOptions="Center" />
             <Label
+                FontFamily="PlayfairDisplayMedium"
                 FontSize="17"
                 Text="Detalhes do livro"
-                TextColor="{StaticResource White}"
+                TextColor="{StaticResource TextPrimary}"
                 VerticalOptions="Center" />
         </HorizontalStackLayout>
     </Shell.TitleView>
     <ContentPage.Resources>
         <!--  carditens  -->
         <Style x:Key="LblHeader" TargetType="Label">
-            <Setter Property="TextColor" Value="#98BDD3" />
-            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="TextColor" Value="{StaticResource TextSecondary}" />
             <Setter Property="FontFamily" Value="EBGaramondRegular" />
-            <Setter Property="Margin" Value="0,0,5,0" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="HorizontalTextAlignment" Value="Center" />
         </Style>
         <Style x:Key="LblText" TargetType="Label">
-            <Setter Property="TextColor" Value="{StaticResource White}" />
-            <Setter Property="FontSize" Value="17" />
-            <Setter Property="FontFamily" Value="EBGaramondBold" />
+            <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontFamily" Value="EBGaramondSemiBold" />
+            <Setter Property="HorizontalTextAlignment" Value="Center" />
         </Style>
         <Style x:Key="Pkr" TargetType="Picker">
-            <Setter Property="BackgroundColor" Value="White" />
-            <Setter Property="TextColor" Value="Black" />
+            <Setter Property="BackgroundColor" Value="{StaticResource Surface}" />
+            <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
             <Setter Property="FontFamily" Value="EBGaramondRegular" />
             <Setter Property="FontSize" Value="20" />
         </Style>
@@ -57,8 +59,8 @@
         <Style x:Key="LocalBorder" TargetType="Border">
             <Setter Property="Margin" Value="0,5,0,5" />
             <Setter Property="Padding" Value="0" />
-            <Setter Property="BackgroundColor" Value="#101923" />
-            <Setter Property="Stroke" Value="{StaticResource ActiveColor}" />
+            <Setter Property="BackgroundColor" Value="{StaticResource Surface}" />
+            <Setter Property="Stroke" Value="{StaticResource OutlineStrong}" />
             <Setter Property="StrokeShape" Value="RoundRectangle 5" />
             <Setter Property="HorizontalOptions" Value="Center" />
         </Style>
@@ -75,7 +77,7 @@
                     ZIndex="2">
                     <toolkit:Expander.Header>
                         <Button
-                            BackgroundColor="{StaticResource PrimaryColor}"
+                            BackgroundColor="{StaticResource Primary}"
                             ContentLayout="Top,0"
                             CornerRadius="25"
                             HeightRequest="50"
@@ -88,46 +90,49 @@
                                     FontFamily="FontAwesome"
                                     Glyph="{x:Static Icons:IconFont.EllipsisV}"
                                     Size="30"
-                                    Color="Black" />
+                                    Color="{StaticResource OnPrimary}" />
                             </Button.ImageSource>
                         </Button>
                     </toolkit:Expander.Header>
                     <toolkit:Expander.Content>
                         <VerticalStackLayout Margin="0,10,0,0" Spacing="10">
                             <Button
-                                BackgroundColor="{StaticResource PrimaryColor}"
+                                BackgroundColor="{StaticResource Primary}"
                                 Command="{Binding CallHistoricCommand}"
+                                SemanticProperties.Description="Ver histórico do livro"
                                 Style="{StaticResource ExpanderButton}">
                                 <Button.ImageSource>
                                     <FontImageSource
                                         FontFamily="FontAwesome"
                                         Glyph="{x:Static Icons:IconFont.History}"
                                         Size="25"
-                                        Color="Black" />
+                                        Color="{StaticResource OnPrimary}" />
                                 </Button.ImageSource>
                             </Button>
                             <Button
-                                BackgroundColor="{StaticResource PrimaryColor}"
+                                BackgroundColor="{StaticResource Primary}"
                                 Command="{Binding NavToUpdateBookCommand}"
+                                SemanticProperties.Description="Editar livro"
                                 Style="{StaticResource ExpanderButton}">
                                 <Button.ImageSource>
                                     <FontImageSource
                                         FontFamily="FontAwesome"
                                         Glyph="{x:Static Icons:IconFont.Pen}"
                                         Size="25"
-                                        Color="Black" />
+                                        Color="{StaticResource OnPrimary}" />
                                 </Button.ImageSource>
                             </Button>
                             <Button
-                                BackgroundColor="{StaticResource PrimaryColor}"
+                                BackgroundColor="{StaticResource Primary}"
                                 Command="{Binding InactivateBookCommand}"
+                                SemanticProperties.Description="Excluir livro"
                                 Style="{StaticResource ExpanderButton}">
                                 <Button.ImageSource>
                                     <FontImageSource
                                         FontFamily="FontAwesome"
                                         Glyph="{x:Static Icons:IconFont.Trash}"
                                         Size="25"
-                                        Color="Black" />
+                                        Color="{StaticResource OnPrimary}" />
                                 </Button.ImageSource>
                             </Button>
                         </VerticalStackLayout>
@@ -140,128 +145,59 @@
                     <Image
                         Margin="0,0,0,5"
                         Aspect="AspectFit"
-                        HeightRequest="120"
+                        HeightRequest="220"
                         IsVisible="{Binding ImgCoverIsVisible}"
                         Source="{Binding Cover}" />
                     <Label
-                        Padding="0,0,0,0"
-                        FontFamily="EBGaramondSemiBold"
-                        FontSize="22"
+                        Margin="0,10,0,0"
+                        FontFamily="PlayfairDisplayMedium"
+                        FontSize="26"
                         HorizontalOptions="Center"
-                        Style="{StaticResource LblHeader}"
-                        Text="{Binding Title}" />
+                        HorizontalTextAlignment="Center"
+                        Text="{Binding Title}"
+                        TextColor="{StaticResource TextPrimary}" />
                     <Label
-                        Padding="0,0,0,5"
-                        FontFamily="EBGaramondRegular"
-                        FontSize="15"
+                        FontFamily="EBGaramondItalic"
+                        FontSize="17"
                         HorizontalOptions="Center"
+                        HorizontalTextAlignment="Center"
                         Text="{Binding SubtitleAndVol}"
-                        TextColor="White" />
-                    <BoxView
-                        Margin="0,10,0,10"
-                        BackgroundColor="White"
-                        HeightRequest="1"
-                        HorizontalOptions="Fill"
-                        Color="White" />
+                        TextColor="{StaticResource TextPrimary}" />
                     <Label
-                        HorizontalOptions="Start"
-                        HorizontalTextAlignment="Start"
-                        Style="{StaticResource LblEntry}"
-                        Text="Autores:"
-                        VerticalTextAlignment="Start" />
-                    <Border
-                        Padding="8"
-                        Background="#101923"
-                        HorizontalOptions="Fill"
-                        Stroke="#2B659B">
-                        <Border.StrokeShape>
-                            <RoundRectangle CornerRadius="5" />
-                        </Border.StrokeShape>
-                        <Label
-                            Grid.Row="0"
-                            Grid.Column="1"
-                            HorizontalOptions="Start"
-                            HorizontalTextAlignment="Start"
-                            Style="{StaticResource LblText}"
-                            Text="{Binding Authors}"
-                            VerticalTextAlignment="Start" />
-                    </Border>
-                    <Grid HorizontalOptions="Fill">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="5*" />
-                            <ColumnDefinition Width="5*" />
-                        </Grid.ColumnDefinitions>
-
-                        <!--  Pages  -->
-                        <Label
-                            Grid.Row="0"
-                            Grid.Column="0"
-                            HorizontalTextAlignment="Start"
-                            Style="{StaticResource LblEntry}"
-                            Text="Páginas:"
-                            VerticalTextAlignment="Start" />
-                        <Border
-                            Grid.Row="1"
-                            Grid.Column="0"
-                            Margin="0,0,10,0"
-                            Padding="8"
-                            Background="#101923"
-                            HorizontalOptions="Fill"
-                            Stroke="#2B659B">
-                            <Border.StrokeShape>
-                                <RoundRectangle CornerRadius="5" />
-                            </Border.StrokeShape>
-                            <Label
-                                HorizontalTextAlignment="Start"
-                                Style="{StaticResource LblText}"
-                                Text="{Binding Pages}"
-                                VerticalTextAlignment="Start" />
-                        </Border>
-                        <!--    -->
-                        <Label
-                            Grid.Row="0"
-                            Grid.Column="1"
-                            HorizontalTextAlignment="Start"
-                            Style="{StaticResource LblEntry}"
-                            Text="Gênero:"
-                            VerticalTextAlignment="Start" />
-                        <Border
-                            Grid.Row="1"
-                            Grid.Column="1"
-                            Padding="8"
-                            Background="#101923"
-                            HorizontalOptions="Fill"
-                            Stroke="#2B659B">
-                            <Border.StrokeShape>
-                                <RoundRectangle CornerRadius="5" />
-                            </Border.StrokeShape>
-                            <Label
-                                HorizontalTextAlignment="Start"
-                                Style="{StaticResource LblText}"
-                                Text="{Binding Genre}"
-                                VerticalTextAlignment="Start" />
-                        </Border>
+                        FontFamily="EBGaramondRegular"
+                        FontSize="18"
+                        HorizontalOptions="Center"
+                        HorizontalTextAlignment="Center"
+                        SemanticProperties.Hint="Autores"
+                        Text="{Binding Authors}"
+                        TextColor="{StaticResource TextSecondary}" />
+                    <Grid
+                        Margin="0,16,0,0"
+                        ColumnDefinitions="*,*"
+                        ColumnSpacing="10">
+                        <VerticalStackLayout>
+                            <Label Style="{StaticResource LblHeader}" Text="Páginas" />
+                            <Label Style="{StaticResource LblText}" Text="{Binding Pages}" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1">
+                            <Label Style="{StaticResource LblHeader}" Text="Gênero" />
+                            <Label Style="{StaticResource LblText}" Text="{Binding Genre}" />
+                        </VerticalStackLayout>
                     </Grid>
-
                     <BoxView
-                        Margin="0,10,0,10"
-                        BackgroundColor="White"
+                        Margin="0,16,0,16"
                         HeightRequest="1"
                         HorizontalOptions="Fill"
-                        Color="White" />
+                        Color="{StaticResource Outline}" />
 
                     <!--  Situation labels  -->
                     <Label
-                        FontFamily="EBGaramondSemiBold"
+                        FontFamily="PlayfairDisplayMedium"
                         FontSize="20"
                         HorizontalOptions="Center"
                         IsVisible="{Binding LblHSituationIsVisible}"
                         Text="Situação"
-                        TextColor="White"
+                        TextColor="{StaticResource TextPrimary}"
                         VerticalOptions="Fill" />
 
                     <!--    -->
@@ -290,7 +226,7 @@
                                 FontFamily="FontAwesome"
                                 Glyph="{x:Static Icons:IconFont.Edit}"
                                 Size="15"
-                                Color="#000" />
+                                Color="{StaticResource OnPrimary}" />
                         </Button.ImageSource>
                     </Button>
                 </StackLayout>

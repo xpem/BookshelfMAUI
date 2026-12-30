@@ -1,16 +1,15 @@
 using Bookshelf.Views;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Services.Books.Interfaces;
 using Services.User;
 using System.Windows.Input;
 
 namespace Bookshelf.ViewModels
 {
-    public partial class SignInVM(IUserService userBLL) : ViewModelBase
+    public partial class SignInVM(IUserService userBLL, IBookService bookService) : ViewModelBase, IQueryAttributable
     {
         private string email, password, signInText = "Acessar";
-
-        bool btnSignEnabled = true;
 
         private string version = ((App)Application.Current).Version;
 
@@ -41,7 +40,14 @@ namespace Bookshelf.ViewModels
 
         public string SignInText { get => signInText; set { if (signInText != value) { SetProperty(ref (signInText), value); } } }
 
-        public bool BtnSignEnabled { get => btnSignEnabled; set { if (btnSignEnabled != value) { SetProperty(ref (btnSignEnabled), value); } } }
+        /// <summary>
+        /// fills the email of the account just created
+        /// </summary>
+        public void ApplyQueryAttributes(IDictionary<string, object> query)
+        {
+            if (query.TryGetValue(nameof(Email), out object newEmail))
+                Email = newEmail as string;
+        }
 
         [RelayCommand]
         private async Task SignIn()
@@ -49,28 +55,27 @@ namespace Bookshelf.ViewModels
             IsBusy = true;
             try
             {
-                if (string.IsNullOrEmpty(Email) || string.IsNullOrEmpty(Password))
+                if (string.IsNullOrWhiteSpace(Email) || string.IsNullOrEmpty(Password))
                 {
-                    await Application.Current.Windows[0].Page.DisplayAlert("Aviso", "Insira seu email e senha.", null, "Ok");
+                    await Application.Current.Windows[0].Page.DisplayAlertAsync("Aviso", "Insira seu email e senha.", null, "Ok");
                     return;
                 }
 
                 if (!(Connectivity.NetworkAccess == NetworkAccess.Internet))
                 {
-                    await Application.Current.Windows[0].Page.DisplayAlert("Aviso", "É necessário ter acesso a internet para efetuar o primeiro acesso.", null, "Ok");
+                    await Application.Current.Windows[0].Page.DisplayAlertAsync("Aviso", "É necessário ter acesso a internet para efetuar o primeiro acesso.", null, "Ok");
                     return;
                 }
 
                 if (Password.Length <= 3)
                 {
-                    await Application.Current.Windows[0].Page.DisplayAlert("Aviso", "Digite sua senha", null, "Ok");
+                    await Application.Current.Windows[0].Page.DisplayAlertAsync("Aviso", "Digite sua senha", null, "Ok");
                     return;
                 }
 
                 SignInText = "Acessando...";
-                BtnSignEnabled = false;
 
-                Models.Responses.ServiceResponse resp = await userBLL.SignIn(Email, Password);
+                Models.Responses.ServiceResponse resp = await userBLL.SignIn(Email, Password, ConfirmAccountSwitchAsync);
 
 
                 if (resp.Success)
@@ -78,36 +83,65 @@ namespace Bookshelf.ViewModels
                     if (resp.Content is not null and int)
                         ((App)App.Current).Uid = (int)resp.Content;
 
-                    await Shell.Current.GoToAsync($"{nameof(FirstSyncProcess)}", false);
+                    //this page is kept, and would show the password again after signing out
+                    Password = "";
 
-                    //Application.Current.MainPage = new NavigationPage();
-                    //_ = (Application.Current.MainPage.Navigation).PushAsync(navigation.ResolvePage<Main>(), true);
+                    await Shell.Current.GoToAsync($"{nameof(FirstSyncProcess)}", false);
                 }
-                else
+                else if (resp.ErrorCode != Models.Responses.ErrorCodeTypes.Canceled)
                 {
                     string errorMessage = "";
 
                     if (resp.ErrorCode == Models.Responses.ErrorCodeTypes.InvalidUserPasswordLogin)
                         errorMessage = "Email/senha incorretos";
                     else if (resp.ErrorCode == Models.Responses.ErrorCodeTypes.ServerUnavaliable)
-                        errorMessage = "Servidor indisponível, favor entrar em contato com o desenvolvedor.";
+                        errorMessage = "Servidor indisponível. Tente novamente mais tarde.";
                     else errorMessage = "Erro não mapeado, favor entrar em contato com o desenvolvedor.";
 
-                    await Application.Current.Windows[0].Page.DisplayAlert("Aviso", errorMessage, null, "Ok");
+                    await Application.Current.Windows[0].Page.DisplayAlertAsync("Aviso", errorMessage, null, "Ok");
                 }
-                BtnSignEnabled = true;
+            }
+            catch (Exception ex)
+            {
+                App.WriteCrashLog(nameof(SignInVM), ex.ToString());
+
+                string message = ex is HttpRequestException or TaskCanceledException
+                    ? "Não foi possível acessar o servidor. Tente novamente mais tarde."
+                    : "Ocorreu um erro ao acessar.";
+
+                await Application.Current.Windows[0].Page.DisplayAlertAsync("Aviso", message, null, "Ok");
+            }
+            finally
+            {
                 SignInText = "Acessar";
                 IsBusy = false;
             }
-            catch { throw; }
+        }
 
+        /// <summary>
+        /// signing in with another account deletes what the previous one has not sent
+        /// </summary>
+        private async Task<bool> ConfirmAccountSwitchAsync(int previousUid)
+        {
+            int unsynced = await bookService.CountUnsyncedAsync(previousUid);
+
+            return unsynced == 0 || await Application.Current.Windows[0].Page.DisplayAlertAsync("Atenção",
+                $"A conta anterior tem {unsynced} livro(s) com alterações não enviadas ao servidor, que serão perdidas. Entrar mesmo assim?", "Entrar", "Cancelar");
         }
 
         [RelayCommand]
-        private async Task CreateUser() => await Shell.Current.GoToAsync($"{nameof(SignUp)}");
+        private async Task CreateUser()
+        {
+            if (!IsBusy)
+                await Shell.Current.GoToAsync($"{nameof(SignUp)}");
+        }
 
         [RelayCommand]
-        private async Task UpdatePassword() => await Shell.Current.GoToAsync($"{nameof(UpdatePassword)}");
+        private async Task UpdatePassword()
+        {
+            if (!IsBusy)
+                await Shell.Current.GoToAsync($"{nameof(UpdatePassword)}");
+        }
 
     }
 }

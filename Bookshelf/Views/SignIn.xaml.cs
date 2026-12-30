@@ -11,6 +11,13 @@ public partial class SignIn : ContentPage
         BindingContext = loginVM;
     }
 
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+
+        CrashLogLabel.IsVisible = File.Exists(App.CrashLogPath);
+    }
+
     private async void OnViewCrashLogTapped(object sender, TappedEventArgs e)
     {
         if (!File.Exists(App.CrashLogPath))
@@ -21,7 +28,7 @@ public partial class SignIn : ContentPage
 
         string log = await File.ReadAllTextAsync(App.CrashLogPath);
 
-        bool clear = await DisplayAlert(
+        bool clear = await DisplayAlertAsync(
             "Log de erros",
             log.Length > 2000 ? "..." + log[^2000..] : log,
             "Limpar log",

@@ -53,7 +53,7 @@ namespace ServiceTests.User
             string email = "emanuel_teste@email.com";
             string password = "111212";
 
-            ApiResp tokenResponse = new() { Success = false, Content = "User/Password incorrect", Error = ErrorTypes.WrongEmailOrPassword };
+            ApiResp tokenResponse = new() { Success = false, Content = "User/Password incorrect", ErrorCode = ErrorCodeTypes.InvalidUserPasswordLogin };
 
             UserApiRepo.Setup(x => x.GetTokenAsync(email, password)).ReturnsAsync(tokenResponse);
 
@@ -63,7 +63,7 @@ namespace ServiceTests.User
 
             if (respSignIn != null && !respSignIn.Success)
             {
-                Assert.AreEqual(respSignIn.Error, ErrorTypes.WrongEmailOrPassword);
+                Assert.AreEqual(ErrorCodeTypes.InvalidUserPasswordLogin, respSignIn.ErrorCode);
             }
             else
                 Assert.Fail();
@@ -133,6 +133,24 @@ namespace ServiceTests.User
             }
             else
                 Assert.Fail();
+        }
+
+        [TestMethod()]
+        [DataRow(true)]
+        [DataRow(false)]
+        public async Task SignIn_OtherAccount_AsksBeforeCleaning_Test(bool confirmed)
+        {
+            UserApiRepo.Setup(x => x.GetTokenAsync("a@a.com", "1234")).ReturnsAsync(new ApiResp { Success = true, Content = "{\"token\":\"test\"}" });
+            UserApiRepo.Setup(x => x.GetUserAsync("test")).ReturnsAsync(new ApiResp { Success = true, Content = "{\"id\":2}" });
+            userRepo.Setup(x => x.GetUserLocalAsync()).ReturnsAsync(new Models.DTOs.UserDTO { Id = 1 });
+
+            int? askedUid = null;
+            ServiceResponse resp = await new UserService(UserApiRepo.Object, userRepo.Object, BuildDbService.Object)
+                .SignIn("a@a.com", "1234", uid => { askedUid = uid; return Task.FromResult(confirmed); });
+
+            Assert.AreEqual(1, askedUid);
+            Assert.AreEqual(confirmed, resp.Success);
+            BuildDbService.Verify(x => x.CleanLocalDatabase(), confirmed ? Times.Once() : Times.Never());
         }
     }
 }

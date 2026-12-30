@@ -21,6 +21,7 @@
 
         ServerUnavaliable = 16,
         Unknown = 17,
-        Unauthorized = 18, 
+        Unauthorized = 18,
+        Canceled = 19,
     }
 }
