@@ -50,7 +50,10 @@ public partial class App : Application
         // Se o usuário já está logado, inicia o sync em background
         var user = await _userSessionService.GetCurrentUserAsync();
         if (user != null)
+        {
+            Uid = user.Id;
             _syncService.StartThread();
+        }
 
         // Só navega para o Shell após tudo pronto
         window.Page = new AppShell(appShellVM);

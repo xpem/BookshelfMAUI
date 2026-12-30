@@ -27,11 +27,6 @@ namespace Bookshelf.ViewModels
 
         public Color IsSync { get => isSync; set { if (value != isSync) { SetProperty(ref (isSync), value); } } }
 
-        /// <summary>
-        /// var that defines if the function that verify the synchronization is running  or not
-        /// </summary>
-        private bool ChekingSync { get; set; }
-
         private double frmMainOpacity;
 
         public double FrmMainOpacity { get => frmMainOpacity; set { if (frmMainOpacity != value) { frmMainOpacity = value; OnPropertyChanged(nameof(FrmMainOpacity)); } } }
@@ -42,96 +37,138 @@ namespace Bookshelf.ViewModels
 
         public Color IsConnected { get => isConnected; set { if (value != isConnected) { isConnected = value; OnPropertyChanged(nameof(IsConnected)); } } }
 
-        private static Timer _Timer;
+        private CancellationTokenSource monitorCts;
 
         private int Interval = 3000;
 
+        private string lastMonitorError;
+
         [RelayCommand]
-        private async Task Appearing()
+        private void Appearing()
         {
             if (((App)Application.Current).Uid is null)
             {
                 _ = Shell.Current.GoToAsync($"{nameof(SignIn)}");
+                return;
             }
-            else
-            {
-                IsSync = Utils.AppColors.Inactive;
 
-                IllRead = Reading = Read = Interrupted = "...";
+            IsSync = Utils.AppColors.Inactive;
 
-                await GetBookshelfTotalsAsync();
+            IllRead = Reading = Read = Interrupted = "...";
 
-                SetTimer();
-            }
+            StartMonitor();
         }
 
-        private void SetTimer()
+        [RelayCommand]
+        private void Disappearing() => StopMonitor();
+
+        private void StartMonitor()
         {
-            if (_Timer == null)
+            StopMonitor();
+
+            FrmMainOpacity = 0.5;
+            firstSyncIsRunnig = true;
+            Interval = 3000;
+
+            monitorCts = new CancellationTokenSource();
+            _ = MonitorSyncAsync(monitorCts.Token);
+        }
+
+        private void StopMonitor()
+        {
+            monitorCts?.Cancel();
+            monitorCts?.Dispose();
+            monitorCts = null;
+        }
+
+        /// <summary>
+        /// Loads the totals and checks the synchronization while the page is visible.
+        /// Starts on the UI thread, so everything after each await also runs on it.
+        /// </summary>
+        private async Task MonitorSyncAsync(CancellationToken token)
+        {
+            await RunSafelyAsync(GetBookshelfTotalsAsync);
+
+            while (!token.IsCancellationRequested)
             {
-                FrmMainOpacity = 0.5;
-                firstSyncIsRunnig = true;
-                _Timer = new Timer(CheckSync, null, Interval, Timeout.Infinite);
+                try
+                {
+                    await Task.Delay(Interval, token);
+                }
+                catch (OperationCanceledException) { return; }
+
+                await RunSafelyAsync(CheckSyncAsync);
             }
         }
 
         /// <summary>
-        /// parallel operation that checks if the system is synchronizyng.
+        /// A failure must not stop the monitor or close the app: the next check tries again.
+        /// The same error is logged only once while it repeats.
         /// </summary>
-        private async void CheckSync(object state)
+        private async Task RunSafelyAsync(Func<Task> action)
         {
             try
             {
-                if (!(Connectivity.NetworkAccess == NetworkAccess.Internet))
-                    IsConnected = Utils.AppColors.Danger;
-                else
-                {
-                    IsConnected = Utils.AppColors.Success;
-
-                    switch (SyncService.Synchronizing)
-                    {
-                        case SyncStatus.Processing: IsSync = Utils.AppColors.Success; break;
-                        case SyncStatus.Sleeping:
-
-                            await Task.Run(GetBookshelfTotalsAsync);
-
-                            IsSync = Utils.AppColors.Inactive;
-
-                            //after finish first sync, enable the grid for access
-                            if (firstSyncIsRunnig)
-                            {
-                                FrmMainOpacity = 1;
-                                firstSyncIsRunnig = false;
-                                FrmMainIsEnabled = false;
-                            }
-                            else { FrmMainIsEnabled = true; }
-
-                            break;
-                        case SyncStatus.ServerOff:
-                            IsSync = Utils.AppColors.Danger;
-                            break;
-                        case SyncStatus.Unauthorized:
-                            MainThread.BeginInvokeOnMainThread(() => { ReSignAsync(); });
-
-                            break;
-                    }
-                }
-
-                //in fisrt sync not finish yet, verify with one second interval
-                if (firstSyncIsRunnig)
-                { Interval = 2000; }
-                //checks with ten seconds interval
-                else
-                { Interval = 10000; }
+                await action();
+                lastMonitorError = null;
             }
-            finally
+            catch (Exception ex)
             {
-                _Timer?.Change(Interval, Timeout.Infinite);
+                if (ex.Message == lastMonitorError)
+                    return;
+
+                lastMonitorError = ex.Message;
+                App.WriteCrashLog(nameof(MainVM), ex.ToString());
             }
+        }
+
+        /// <summary>
+        /// checks if the system is synchronizing.
+        /// </summary>
+        private async Task CheckSyncAsync()
+        {
+            if (!IsOn)
+                IsConnected = Utils.AppColors.Danger;
+            else
+            {
+                IsConnected = Utils.AppColors.Success;
+
+                switch (SyncService.Synchronizing)
+                {
+                    case SyncStatus.Processing: IsSync = Utils.AppColors.Success; break;
+                    case SyncStatus.Sleeping:
+
+                        await GetBookshelfTotalsAsync();
+
+                        IsSync = Utils.AppColors.Inactive;
+
+                        //after finish first sync, enable the grid for access
+                        if (firstSyncIsRunnig)
+                        {
+                            FrmMainOpacity = 1;
+                            firstSyncIsRunnig = false;
+                            FrmMainIsEnabled = false;
+                        }
+                        else { FrmMainIsEnabled = true; }
+
+                        break;
+                    case SyncStatus.ServerOff:
+                        IsSync = Utils.AppColors.Danger;
+                        break;
+                    case SyncStatus.Unauthorized:
+                        await ReSignAsync();
+                        break;
+                }
+            }
+
+            //while the first sync is not finished, checks every two seconds, then every ten
+            Interval = firstSyncIsRunnig ? 2000 : 10000;
         }
 
         private async Task ReSignAsync()
         {
+            StopMonitor();
+
             //finalize sync thread process
             syncService.ThreadIsRunning = false;
 
@@ -145,8 +182,12 @@ namespace Bookshelf.ViewModels
 
         public async Task GetBookshelfTotalsAsync()
         {
-            //
-            Models.Books.Totals totals = await _booksServices.GetBookshelfTotalsAsync(((App)Application.Current).Uid.Value);
+            //null after sign out
+            if (((App)Application.Current).Uid is not int uid)
+                return;
+
+            //the query runs off the UI thread
+            Models.Books.Totals totals = await Task.Run(() => _booksServices.GetBookshelfTotalsAsync(uid));
             //
             if (totals.IllRead.ToString() != IllRead) { IllRead = totals.IllRead.ToString(); }
             if (totals.Reading.ToString() != Reading) { Reading = totals.Reading.ToString(); }
@@ -174,11 +215,6 @@ namespace Bookshelf.ViewModels
 
         private Task CallBookList(int BookSituation) => GoToAsync($"{nameof(BookList)}?Situation={BookSituation}");// await Shell.Current.GoToAsync($"{nameof(BookList)}?Situation={BookSituation}", true);
 
-        private static Task GoToAsync(string state)
-        {
-            _Timer = null;
-            //_Timer.Dispose();
-            return Shell.Current.GoToAsync(state, true);
-        }
+        private static Task GoToAsync(string state) => Shell.Current.GoToAsync(state, true);
     }
 }

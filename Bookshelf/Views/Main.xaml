@@ -62,6 +62,10 @@
             BindingContext="{Binding BindingContext, Source={x:Reference this}, x:DataType=MainVM}"
             Command="{Binding AppearingCommand}"
             EventName="Appearing" />
+        <toolkit:EventToCommandBehavior
+            BindingContext="{Binding BindingContext, Source={x:Reference this}, x:DataType=MainVM}"
+            Command="{Binding DisappearingCommand}"
+            EventName="Disappearing" />
     </ContentPage.Behaviors>
     <ContentPage.Content>
         <ScrollView>
